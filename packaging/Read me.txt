@@ -1,0 +1,15 @@
+Sweet Stall Billing for Windows x64
+
+1. Extract the entire download to a writable local folder on the billing computer.
+   Keep Setup.exe and Register.zip together. Leave Register.zip compressed.
+2. Run Setup.exe. It checks the files and unpacks the Sweet Stall Billing folder.
+   Choose Finish to launch the app.
+3. For first use, send the software owner the activation-request.txt file from
+   the new folder. Save the returned SweetStall.lic in that same folder and
+   choose Check license. This can be done offline with a USB drive.
+4. Complete shop setup. Save the admin recovery key somewhere safe.
+5. Next time, open Sweet Stall Billing.exe inside the new folder directly.
+   You can create a desktop shortcut. Moving the folder requires a new license.
+
+Keep the Data folder with the application. Back up your sales to another drive.
+Setup never replaces an existing Sweet Stall Billing folder.

@@ -1,0 +1,11 @@
+node_modules/
+out/
+dist/
+*.sqlite*
+test-results/
+playwright-report/
+*.log
+
+issuer.pem
+SweetStall.lic
+activation-request.txt

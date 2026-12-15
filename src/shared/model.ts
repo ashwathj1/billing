@@ -1,0 +1,42 @@
+import { en as labels } from './en'
+import { z } from 'zod'
+export const id = z.number().int().positive().safe()
+export const name = z.string().trim().min(1).max(80)
+export const shop = z.object({
+  name,
+  address: z.string().trim().min(1).max(250),
+  phone: z.string().trim().min(1).max(25),
+  gstin: z.string().max(25).default(''),
+  fssai: z.string().max(25).default(''),
+  footer: z.string().max(250).default(labels.thanks),
+  raw: z.boolean().default(false),
+  width: z.union([z.literal(58), z.literal(80)]).default(80),
+  printer: z.string().max(300).default(''),
+  inclusive: z.boolean().default(true),
+  idle: z.number().int().min(1).max(480).default(10),
+  folder: z.string().max(1000).default(''),
+})
+export type Shop = z.infer<typeof shop>
+export type User = { id: number; name: string; role: 'admin' | 'biller' }
+export function now(ms = Date.now()) {
+  return new Date(ms + 19800000).toISOString().slice(0, -1) + '+05:30'
+}
+export function today() {
+  return now().slice(0, 10)
+}
+export const categories = ['Sweets', 'Snacks', 'Drinks', 'Other'] as const
+export const units = ['kg', '100g', 'piece', 'plate'] as const
+export const product = z.object({
+  id: id.optional(),
+  name,
+  category: z.enum(categories),
+  unit: z.enum(units),
+  price_paise: z.number().int().positive().max(100000000),
+  gst_percent: z.string().regex(/^(?:\d{1,2}(?:\.\d{1,2})?|100(?:\.00?)?)$/),
+  hsn: z.string().trim().min(1).max(16),
+  kitchen_note: z.string().max(160),
+  quick_tap: z.union([z.literal(0), z.literal(1)]),
+  active: z.union([z.literal(0), z.literal(1)]),
+})
+export type Product = Required<z.infer<typeof product>>
+export type Staff = { id: number; name: string; active: number; bills: number }

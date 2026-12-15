@@ -1,0 +1,108 @@
+import { en as labels } from '../../shared/en'
+import { z } from 'zod'
+import { DB, log, set, settings } from '../db'
+import { now, id, name, product, Product, User, Shop, Staff } from '../../shared/model'
+import { hash, pin } from './auth'
+export const staffSchema = z.object({
+  id: id.optional(),
+  name,
+  pin: pin.optional(),
+  active: z.boolean(),
+})
+export function staff(db: DB) {
+  return db
+    .prepare(
+      "SELECT id,name,active,(SELECT count(*) FROM bills WHERE biller_id=users.id) AS bills FROM users WHERE role='biller' ORDER BY name",
+    )
+    .all() as Staff[]
+}
+export function saveStaff(db: DB, u: User, v: z.infer<typeof staffSchema>) {
+  return db.transaction(() => {
+    const old = staff(db).find((x) => x.id === v.id)
+    if (v.id && !old) throw Error(labels.unknownStaff)
+    if (!v.id && !v.pin) throw Error(labels.pinRequired)
+    const key =
+      v.id ??
+      Number(
+        db
+          .prepare(
+            "INSERT INTO users(name,role,pin_or_password_hash,active,created_at) VALUES(?,'biller',?,?,?)",
+          )
+          .run(v.name, hash(v.pin!), +v.active, now()).lastInsertRowid,
+      )
+    if (v.id) {
+      db.prepare('UPDATE users SET name=?,active=? WHERE id=?').run(v.name, +v.active, key)
+      if (v.pin)
+        db.prepare(
+          'UPDATE users SET pin_or_password_hash=?,failed_attempts=0,locked_until=NULL WHERE id=?',
+        ).run(hash(v.pin), key)
+    }
+    log(
+      db,
+      u,
+      'SAVE_BILLER',
+      'user',
+      key,
+      old,
+      { name: v.name, active: v.active },
+      v.pin ? 'PIN set' : undefined,
+    )
+    return key
+  })()
+}
+export function removeStaff(db: DB, u: User, key: number) {
+  db.transaction(() => {
+    const old = staff(db).find((x) => x.id === key)
+    if (!old || old.bills) throw Error(labels.retainStaff)
+    db.prepare("DELETE FROM users WHERE id=? AND role='biller'").run(key)
+    log(db, u, 'DELETE_BILLER', 'user', key, old)
+  })()
+}
+export function products(db: DB, u: User) {
+  return db
+    .prepare(
+      'SELECT * FROM products ' +
+        (u.role === 'admin' ? '' : 'WHERE active=1 ') +
+        'ORDER BY quick_tap DESC,name',
+    )
+    .all() as Product[]
+}
+export function saveProduct(db: DB, u: User, v: z.infer<typeof product>) {
+  return db.transaction(() => {
+    const old = db.prepare('SELECT * FROM products WHERE id=?').get(v.id ?? 0)
+    if (v.id && !old) throw Error(labels.unknownProduct)
+    const values = [
+      v.name,
+      v.category,
+      v.unit,
+      v.price_paise,
+      v.gst_percent,
+      v.hsn,
+      v.kitchen_note,
+      v.quick_tap,
+      v.active,
+      now(),
+    ]
+    const key =
+      v.id ??
+      Number(
+        db
+          .prepare(
+            'INSERT INTO products(name,category,unit,price_paise,gst_percent,hsn,kitchen_note,quick_tap,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+          )
+          .run(...values, now()).lastInsertRowid,
+      )
+    if (v.id)
+      db.prepare(
+        'UPDATE products SET name=?,category=?,unit=?,price_paise=?,gst_percent=?,hsn=?,kitchen_note=?,quick_tap=?,active=?,updated_at=? WHERE id=?',
+      ).run(...values, key)
+    log(db, u, 'SAVE_PRODUCT', 'product', key, old, v)
+    return key
+  })()
+}
+export function saveSettings(db: DB, u: User, v: Shop) {
+  db.transaction(() => {
+    log(db, u, 'SETTINGS', 'shop', null, settings(db), v)
+    set(db, 'shop', JSON.stringify(v))
+  })()
+}

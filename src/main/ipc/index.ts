@@ -1,0 +1,127 @@
+import { en as labels } from '../../shared/en'
+import { backup, restore } from '../services/backup'
+import { expire, Session } from '../services/session'
+import { samplePins, seed } from '../../../seed'
+import { filters, report, registerRows } from '../services/reports'
+import * as corrections from '../services/corrections'
+import { bill } from '../services/billing'
+import { revision, reasons } from '../../shared/bill'
+import * as printing from '../services/printing'
+import { quote, create, own } from '../services/billing'
+import { cart, checkout } from '../../shared/bill'
+import * as catalog from '../services/catalog'
+import { id, product, shop } from '../../shared/model'
+import { z } from 'zod'
+import { DB, settings } from '../db'
+import { User } from '../../shared/model'
+import { authenticate, credentials, password, setup, setupSchema, start } from '../services/auth'
+
+export type Context = printing.PrintContext &
+  Session & {
+    choose?: (folder: boolean) => Promise<string | undefined>
+    seeding?: boolean
+    saveRegister?: typeof import('../export').saveRegister
+  }
+type Role = 'guest' | 'either' | 'admin' | 'biller' | 'any'
+function route<S extends z.ZodTypeAny, R>(
+  role: Role,
+  schema: S,
+  fn: (c: Context, u: User, input: z.output<S>) => R,
+) {
+  return (c: Context, input: z.input<S>): R => {
+    expire(c)
+    if (
+      role !== 'any' &&
+      (role === 'guest' ? !!c.user : !c.user || (role !== 'either' && c.user.role !== role))
+    )
+      throw Error(labels.denied)
+    const data = schema.safeParse(input)
+    if (!data.success) throw Error(labels.invalid)
+    return fn(c, c.user!, data.data)
+  }
+}
+const none = z.undefined()
+export const routes = {
+  touch: route('biller', none, (c) => {
+    c.lastActive = Date.now()
+  }),
+  backup: route('admin', none, (c) => backup(c.db)),
+  folder: route('admin', none, (c) => c.choose!(true)),
+  restoreBackup: route('admin', none, async (c, u) => {
+    const file = await c.choose!(false)
+    if (!file) return
+    if (c.user !== u) throw Error(labels.denied)
+    return restore(c, file)
+  }),
+  seed: route('admin', samplePins, (c, u, v) => {
+    if (!c.seeding) throw Error(labels.denied)
+    seed(c.db, u, v)
+    c.seeding = false
+  }),
+  report: route('admin', filters, (c, u, v) => report(c.db, v)),
+  export: route(
+    'admin',
+    z.object({
+      month: z.string().regex(/^[0-9]{4}-(0[1-9]|1[012])$/),
+      format: z.enum(['xlsx', 'pdf']),
+    }),
+    (c, u, v) => c.saveRegister!(registerRows(c.db, v.month), v.month, v.format),
+  ),
+  find: route('admin', z.string().max(100), (c, u, v) => corrections.find(c.db, v)),
+  bill: route('admin', id, (c, u, v) => bill(c.db, v)),
+  history: route('admin', id, (c, u, v) => corrections.history(c.db, v)),
+  activity: route('admin', id, (c, u, v) => corrections.activity(c.db, v)),
+  preview: route('admin', revision, (c, u, v) => corrections.preview(c.db, v)),
+  edit: route('admin', revision.extend({ reason: z.string().trim().min(1).max(250) }), (c, u, v) =>
+    corrections.edit(c.db, u, v, v.reason),
+  ),
+  void: route('admin', z.object({ id, reason: z.enum(reasons) }), (c, u, v) =>
+    corrections.changeStatus(c.db, u, v.id, v.reason),
+  ),
+  restore: route('admin', id, (c, u, v) => corrections.changeStatus(c.db, u, v)),
+  printers: route('admin', none, (c) => c.printer?.list() ?? Promise.resolve([])),
+  testPrint: route('admin', none, (c) => printing.testPrint(c)),
+  reprint: route('admin', id, (c, u, v) => printing.reprint(c, u, v)),
+  retry: route('either', id, (c, u, v) => printing.retry(c, u, v)),
+  quote: route('biller', cart, (c, u, v) => quote(c.db, v)),
+  create: route('biller', checkout, (c, u, v) => {
+    if (c.printing) throw Error(labels.busyPrinter)
+    return printing.print(c, u, create(c.db, u, v))
+  }),
+  own: route('biller', none, (c, u) => own(c.db, u)),
+  start: route('any', none, (c) => ({
+    ...start(c.db),
+    user: c.user,
+    seeding: !!c.seeding && c.user?.role === 'admin',
+  })),
+  setup: route('guest', setupSchema, (c, _, v) => setup(c.db, v)),
+  recover: route(
+    'guest',
+    z.object({ key: z.string().length(40), password }),
+    (c, _, v) => authenticate(c.db, { secret: v.key }, v.password) as string,
+  ),
+  login: route('guest', credentials, (c, _, v) => {
+    const user = authenticate(c.db, v) as User
+    c.lastActive = Date.now()
+    return (c.user = user)
+  }),
+  logout: route('either', none, (c) => {
+    delete c.user
+  }),
+  settings: route('admin', none, (c) => settings(c.db)),
+  saveSettings: route('admin', shop, (c, u, v) => catalog.saveSettings(c.db, u, v)),
+  staff: route('admin', none, (c) => catalog.staff(c.db)),
+  saveStaff: route('admin', catalog.staffSchema, (c, u, v) => catalog.saveStaff(c.db, u, v)),
+  removeStaff: route('admin', id, (c, u, v) => catalog.removeStaff(c.db, u, v)),
+  products: route('either', none, (c, u) => catalog.products(c.db, u)),
+  saveProduct: route('admin', product, (c, u, v) => catalog.saveProduct(c.db, u, v)),
+}
+type Routes = typeof routes
+export type Call = <K extends keyof Routes>(
+  method: K,
+  ...args: Parameters<Routes[K]>[1] extends undefined ? [] : [Parameters<Routes[K]>[1]]
+) => Promise<Awaited<ReturnType<Routes[K]>>>
+export function dispatch(c: Context, method: string, input?: unknown) {
+  if (!Object.hasOwn(routes, method)) throw Error(labels.denied)
+  return routes[method as keyof Routes](c, input as never)
+}

@@ -1,0 +1,45 @@
+{
+  "name": "sweet-stall-billing",
+  "productName": "Sweet Stall Billing",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Offline sweet shop register",
+  "author": "Sweet Stall Billing",
+  "main": "out/main.cjs",
+  "scripts": {
+    "build": "tsc --noEmit && vite build && node scripts/bundle.mjs",
+    "desktop": "electron-builder install-app-deps && npm run build",
+    "dev": "npm run desktop && electron .",
+    "seed": "npm run desktop && electron . --seed",
+    "test": "npm rebuild better-sqlite3 && vitest run",
+    "e2e": "npm run desktop && playwright test",
+    "dist": "npm run build -- --protected && electron-builder --win --x64 --dir && node scripts/package.mjs",
+    "license:key": "node scripts/issuer.mjs key",
+    "license": "node scripts/issuer.mjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "bcryptjs": "^3.0.2",
+    "exceljs": "^4.4.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.20.0",
+    "@types/react": "^18.3.27",
+    "@types/react-dom": "^18.3.7",
+    "electron": "latest",
+    "electron-builder": "^26.0.12",
+    "esbuild": "0.21.5",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "vite": "5.4.21",
+    "vitest": "2.1.9",
+    "lucide-react": "0.562.0",
+    "typescript": "5.9.3",
+    "zod": "3.25.76",
+    "tailwindcss": "3.4.19",
+    "postcss": "^8.5.6",
+    "autoprefixer": "^10.4.23",
+    "@playwright/test": "^1.56.0"
+  }
+}

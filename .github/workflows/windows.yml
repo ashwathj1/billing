@@ -1,0 +1,30 @@
+name: Windows portable ZIP
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare NSIS compiler
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis -y --no-progress
+          }
+      - run: npm install
+      - run: npm run test
+      - run: npm run e2e
+      - run: npm run dist
+        env:
+          STALL_LICENSE_PUBLIC_KEY: ${{ vars.STALL_LICENSE_PUBLIC_KEY }}
+      - run: ./packaging/check.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SweetStallBilling-Windows
+          path: dist/SweetStallBilling-Portable-*.zip
+          if-no-files-found: error

@@ -1,0 +1,59 @@
+import { expect, it, vi } from 'vitest'
+import { item, register, options } from './helpers'
+import { line, totals } from '../../src/main/services/gst'
+import { routes } from '../../src/main/ipc'
+import { bill } from '../../src/main/services/billing'
+it('splits inclusive and exclusive GST, rounds half up, keeps odd paise', () => {
+  const p = { ...item, id: 1, price_paise: 10500 }
+  expect(line(p, '1', true)).toMatchObject({
+    taxable_paise: 10000,
+    cgst_paise: 250,
+    sgst_paise: 250,
+    line_total_paise: 10500,
+  })
+  const a = line(p, '1', false)
+  expect(a).toMatchObject({
+    taxable_paise: 10500,
+    cgst_paise: 263,
+    sgst_paise: 262,
+    line_total_paise: 11025,
+  })
+  expect(totals([a], false).round_off_paise).toBe(-25)
+  expect(
+    totals([line({ ...p, price_paise: 5050, gst_percent: '0' }, '1', true)], true).total_paise,
+  ).toBe(5100)
+  expect(line({ ...p, unit: 'kg' }, '0.250', true).line_total_paise).toBe(2625)
+  expect(() => line(p, '0.5', true)).toThrow()
+  expect(() => line(p, '0', true)).toThrow()
+})
+it('uses transactional daily numbers, authentic identity and immutable prices', async () => {
+  const { c, productId, id } = register()
+  const v = { items: [{ id: productId, qty: '1' }], payment: 'Cash' as const }
+  expect(() => routes.create(c, { ...v, received: 1 })).toThrow()
+  expect(() => routes.quote(c, [...v.items, ...v.items])).toThrow()
+  expect(() => routes.create(c, { ...v, items: [{ ...v.items[0], price: 1 } as never] })).toThrow()
+  const bills = await Promise.all(Array.from({ length: 12 }, () => routes.create(c, v)))
+  expect(bills[0].bill.bill_no).toMatch(/^SS-\d{8}-0001$/)
+  expect(bills[1].bill.bill_no).toMatch(/-0002$/)
+  expect(new Set(bills.map((x) => x.bill.bill_no)).size).toBe(12)
+  expect(bills[0].bill).toMatchObject({ biller_id: id, biller_name_snapshot: 'Ani' })
+  expect(routes.own(c, undefined)).toHaveLength(12)
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(Date.now() + 86400000)
+    routes.login(c, { id, secret: '4242' })
+    expect(routes.own(c, undefined)).toHaveLength(0)
+    expect((await routes.create(c, v)).bill.bill_no).toMatch(/-0001$/)
+  } finally {
+    vi.useRealTimers()
+  }
+  routes.logout(c, undefined)
+  routes.login(c, { secret: options.password })
+  expect(() => routes.removeStaff(c, id)).toThrow()
+  routes.saveProduct(c, { ...item, id: productId, price_paise: 999, gst_percent: '12' })
+  expect(bill(c.db, 1).items[0]).toMatchObject({ rate_paise: 5000, gst_percent: '5' })
+  const other = routes.saveStaff(c, { name: 'Other', active: true, pin: '0000' })
+  routes.logout(c, undefined)
+  routes.login(c, { id: other, secret: '0000' })
+  expect(routes.own(c, undefined)).toHaveLength(0)
+})
