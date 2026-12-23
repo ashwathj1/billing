@@ -25,58 +25,112 @@ function summary(b: Bill) {
     t.cgst + ' ' + decimal(v.cg) + '   ' + t.sgst + ' ' + decimal(v.sg),
   ])
 }
-function content(kind: Kind, b: Bill, s: Shop) {
-  const identity = [b.bill_no, b.created_at.slice(0, 19).replace('T', ' ')]
-  if (kind === 'kitchen')
-    return [
-      ...identity,
-      ...b.items.flatMap((i) => [i.qty + ' ' + i.unit + '  ' + i.name, i.kitchen_note]),
-    ].filter(Boolean)
-  return [
-    s.name,
-    s.address,
-    s.phone,
-    s.gstin && t.gstin + ' ' + s.gstin,
-    s.fssai && t.fssai + ' ' + s.fssai,
-    ...identity,
-    t.biller + ' ' + b.biller_name_snapshot + (kind === 'auditCopy' ? ' #' + b.biller_id : ''),
-    kind === 'auditCopy' ? t.status + ' ' + b.status : '',
-    '---',
-    ...b.items.flatMap((i) => [
-      i.name,
-      i.qty + ' ' + i.unit + ' x ' + decimal(i.rate_paise) + ' = ' + decimal(i.line_total_paise),
-    ]),
-    '---',
-    ...summary(b),
-    t.round + ' ' + decimal(b.round_off_paise),
-    t.total + ' Rs ' + decimal(b.total_paise),
-    t.payment + ' ' + b.payment_mode,
-    t.received + ' ' + decimal(b.amount_received_paise),
-    t.change + ' ' + decimal(b.amount_received_paise - b.total_paise),
-    s.footer,
-  ].filter(Boolean)
-}
+
 export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: boolean): Copy {
   const title = t[kind],
     kitchen = kind === 'kitchen'
-  const rows = [...(duplicate ? [t.duplicate] : []), title, ...content(kind, b, s)]
-  const body = rows
-    .map(
-      (r) =>
-        '<div class="' +
-        (r === title || r === t.duplicate || r.startsWith(t.total + ' ') ? 'big' : '') +
-        '">' +
-        escapeHtml(r) +
-        '</div>',
+  const cols = width === 58 ? 32 : 46
+  const rows: string[] = [],
+    htmlRows: string[] = [],
+    rawRows: string[] = []
+  function add(text: string, style = '') {
+    if (!text) return
+    const centered = ['shop', 'center', 'heading'].includes(style)
+    const bold = ['shop', 'heading', 'grand', 'columns'].includes(style)
+    rows.push(text)
+    htmlRows.push('<div class="' + style + '">' + escapeHtml(text) + '</div>')
+    const safe = text.replace(/[^\x20-\x7e]/g, '?')
+    rawRows.push(
+      '\x1ba' +
+        (centered ? '1' : '0') +
+        '\x1bE' +
+        (bold || kitchen ? '1' : '0') +
+        '\x1d!' +
+        (kitchen ? '\x11' : style === 'grand' || style === 'shop' ? '\x01' : '\x00') +
+        safe +
+        '\n',
     )
-    .join('')
-  const html = `<!doctype html><meta charset="utf-8"><style>
- @page{margin:0}*{box-sizing:border-box}body{width:${width - 8}mm;margin:2mm auto;font:${kitchen ? 'bold 16' : '10'}pt/1.3 monospace;overflow-wrap:anywhere;white-space:pre-wrap}
- .big{font-weight:bold;font-size:1.2em;text-align:center;margin:2mm 0}div{break-inside:avoid}</style>${body}`
-  const safe = rows.join('\n').replace(/[^\x20-\x7e\n]/g, '?')
+  }
+  const rule = () => add('-'.repeat(cols), 'rule')
+  const right = (label: string, value: string) =>
+    label.padEnd(Math.max(label.length + 1, cols - value.length)) + value
+  const date = b.created_at.slice(0, 10).split('-').reverse().join('-')
+  const time = b.created_at.slice(11, 16)
+  if (duplicate) add(t.duplicate, 'heading')
+  if (kitchen) {
+    add(title, 'heading')
+    add(b.bill_no, 'center')
+    add(date + ' ' + time, 'center')
+    for (const i of b.items) {
+      add(i.qty + ' ' + i.unit + '  ' + i.name, 'food')
+      add(i.kitchen_note, 'note')
+    }
+  } else {
+    add(s.name.toUpperCase(), 'shop')
+    add(s.address, 'center')
+    add('PH: ' + s.phone, 'center')
+    if (s.gstin) add(t.gstin + ': ' + s.gstin, 'center')
+    if (s.fssai) add(t.fssai + ': ' + s.fssai, 'center')
+    add(b.payment_mode.toUpperCase() + ' BILL', 'heading')
+    if (kind === 'auditCopy') add(title, 'heading')
+    add('Bill No: ' + b.bill_no)
+    add(right('Time: ' + time, 'Date: ' + date))
+    add(t.biller + ' ' + b.biller_name_snapshot + (kind === 'auditCopy' ? ' #' + b.biller_id : ''))
+    if (kind === 'auditCopy') add(t.status + ' ' + b.status)
+    const items = b.items.map((i) => [
+      i.name + (i.unit === 'piece' ? '' : ' (' + i.unit + ')'),
+      i.qty,
+      decimal(i.rate_paise),
+      decimal(i.line_total_paise),
+    ])
+    const head = ['ITEM', 'QTY', 'PRICE', 'AMOUNT']
+    const sizes = head.map((h, n) => Math.max(h.length, ...items.map((i) => i[n].length)))
+    const available = cols - sizes[1] - sizes[2] - sizes[3] - 3
+    sizes[0] = Math.max(4, available)
+    const line = (values: string[]) =>
+      values.map((v, n) => (n ? v.padStart(sizes[n]) : v.padEnd(sizes[n]))).join(' ')
+    rule()
+    if (available >= 4) add(line(head), 'columns')
+    else add(right('ITEM / QTY x PRICE', 'AMOUNT'), 'columns')
+    rule()
+    for (const item of items) {
+      if (available < 4) {
+        add(item[0])
+        add(item[1] + ' x ' + item[2])
+        add(item[3].padStart(cols))
+      } else if (item[0].length > available) {
+        add(item[0])
+        add(line(['', ...item.slice(1)]))
+      } else add(line(item))
+    }
+    rule()
+    add(right('TOTAL', decimal(b.total_paise - b.round_off_paise)))
+    add(right(t.round, decimal(b.round_off_paise)))
+    add('-------------'.padStart(cols), 'short')
+    add(decimal(b.total_paise).padStart(cols), 'grand')
+    add('-------------'.padStart(cols), 'short')
+    add(b.inclusive ? '*** Including GST ***' : '*** GST added ***', 'heading')
+    for (const row of summary(b)) add(row)
+    add(t.received + ' ' + decimal(b.amount_received_paise))
+    add(t.change + ' ' + decimal(b.amount_received_paise - b.total_paise))
+    add(
+      '** ' + (s.footer === t.thanks ? 'Thank You Visit Again' : s.footer || t.thanks) + ' **',
+      'heading',
+    )
+  }
+  const html =
+    '<!doctype html><meta charset="utf-8"><style>@page{margin:0}*{box-sizing:border-box}body{width:' +
+    (width === 58 ? 48 : 72) +
+    'mm;margin:2mm ' +
+    (width === 58 ? 5 : 4) +
+    'mm;color:#000;font:' +
+    (kitchen ? 'bold 14pt' : width === 58 ? '7pt' : '7.25pt') +
+    '/1.32 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}' +
+    'div{break-inside:avoid}.shop,.heading,.center{text-align:center}.shop{font:bold 11pt/1.15 Arial,sans-serif;letter-spacing:.25pt;margin-bottom:1mm}.heading,.columns{font-weight:bold}.heading{margin:1.5mm 0}.grand{font:bold 12pt monospace;text-align:right;white-space:normal}.rule,.short{line-height:1}.food{border-top:1px dashed;padding-top:2mm;margin-top:2mm}.note{font-size:10pt}</style>' +
+    htmlRows.join('')
   const raw = Buffer.concat([
-    Buffer.from([27, 64, 27, 69, kitchen ? 1 : 0, 29, 33, kitchen ? 17 : 0]),
-    Buffer.from(safe + '\n\n\n\n'),
+    Buffer.from([27, 64]),
+    Buffer.from(rawRows.join('') + '\n\n\n', 'ascii'),
     Buffer.from([29, 86, 0]),
   ])
   return { title, html, rows, raw }

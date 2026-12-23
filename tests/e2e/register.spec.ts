@@ -3,16 +3,20 @@ import { _electron as electron } from 'playwright'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-test('offline setup, staff, checkout, role enforcement and persistence after restart', async () => {
+test('offline setup, staff, checkout, role enforcement and persistence after restart', async ({}, testInfo) => {
   const dir = mkdtempSync(join(tmpdir(), 'stall-e2e-'))
   const launch = () =>
-    electron.launch({ args: ['.'], env: { ...process.env, STALL_TEST_DIR: dir } })
+    electron.launch({
+      args: ['.'],
+      env: { ...process.env, STALL_TEST_DIR: dir },
+    })
   let app = await launch()
   try {
     const p = await app.firstWindow()
     const button = (name: string) => p.getByRole('button', { name, exact: true })
     const fill = (field: string, value: string) => p.getByLabel(field, { exact: true }).fill(value)
     await expect(p.getByText('Set up your shop')).toBeVisible()
+    await p.screenshot({ path: testInfo.outputPath('setup.png') })
     await fill('Shop name', 'Test shop')
     await fill('Address', 'Test road')
     await fill('Phone', '1234567890')
@@ -22,12 +26,28 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
     await button('I saved my key').click()
     await fill('Admin password', 'LocalTestPass')
     await button('Sign in').click()
+    await p.screenshot({ path: testInfo.outputPath('dashboard.png') })
     await button('Billers').click()
     await button('Add biller').click()
+    await button('Save changes').click()
+    await expect(p.getByRole('alert')).toContainText('biller name')
+    await fill('Name', 'Admin')
+    for (const invalid of ['', '123', '1234567', 'abc1']) {
+      await fill('Personal PIN', invalid)
+      await button('Save changes').click()
+      await expect(p.getByRole('alert')).toContainText('4 to 6 digits')
+    }
+    await fill('Personal PIN', '001234')
+    await button('Save changes').click()
+    await expect(p.getByRole('alert')).toContainText('already taken')
     await fill('Name', 'Uma')
-    await fill('Personal PIN', '1501')
     await button('Save changes').click()
     await expect(p.getByText('Uma · #2')).toBeVisible()
+    await expect(p.getByRole('status')).toContainText('Saved')
+    await button('Edit').click()
+    await fill('New PIN (leave blank to keep current PIN)', '1501')
+    await button('Save changes').click()
+    await expect(p.getByRole('dialog')).toHaveCount(0)
     await button('Products').click()
     await button('Add product').click()
     await fill('Name', 'Laddu')
@@ -36,6 +56,30 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
     await fill('HSN code', '2106')
     await button('Save changes').click()
     await expect(p.getByText('Laddu')).toBeVisible()
+    await p.evaluate(async () => {
+      for (const [name, category, price] of [
+        ['Jalebi', 'Sweets', 36000],
+        ['Mysore pak', 'Sweets', 48000],
+        ['Murukku', 'Snacks', 28000],
+        ['Samosa', 'Snacks', 1500],
+        ['Tea', 'Drinks', 1200],
+        ['Badam milk', 'Drinks', 4000],
+      ] as const)
+        await window.stall.call('saveProduct', {
+          name,
+          category,
+          price_paise: price,
+          unit: category === 'Sweets' ? 'kg' : 'piece',
+          gst_percent: '5',
+          hsn: '2106',
+          kitchen_note: '',
+          quick_tap: 0,
+          active: 1,
+        })
+    })
+    await button('Shop settings').click()
+    await expect(p.getByLabel('Paper width (mm)')).toHaveValue('58')
+    await p.screenshot({ path: testInfo.outputPath('settings.png') })
     await button('Sign out').click()
     await fill('Personal PIN', '1501')
     await button('Sign in').click()
@@ -51,6 +95,14 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
     await p.getByRole('button', { name: /Laddu/ }).click()
     await fill('Quantity', '0.250')
     await expect(p.getByRole('button', { name: /Generate Bill/ })).toBeEnabled()
+    await p.screenshot({ path: testInfo.outputPath('billing.png') })
+    const windowHandle = await app.browserWindow(p)
+    await windowHandle.evaluate((w) => w.setSize(1024, 730))
+    await expect(p.getByRole('button', { name: /Generate Bill/ })).toBeInViewport()
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+      true,
+    )
+    await p.screenshot({ path: testInfo.outputPath('billing-small.png') })
     await p.keyboard.press('F9')
     await expect(p.getByText(/SS-\d+-0001/)).toBeVisible()
     await expect(p.getByRole('dialog').getByText(/Uma/)).toBeVisible()
@@ -61,7 +113,7 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
     await again.getByLabel('Personal PIN').fill('1501')
     await again.getByRole('button', { name: 'Sign in' }).click()
     await again.getByText('My bills today').click()
-    await expect(again.getByText(/SS-\d+-0001/)).toBeVisible()
+    await expect(again.locator('summary').filter({ hasText: /SS-\d+-0001/ })).toBeVisible()
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })

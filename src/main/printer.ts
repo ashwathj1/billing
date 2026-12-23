@@ -9,12 +9,17 @@ export async function documentWindow<T>(html: string, action: (w: BrowserWindow)
   const folder = await mkdtemp(join(tmpdir(), 'stall-print-'))
   const w = new BrowserWindow({
     show: false,
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
   })
   try {
     const file = join(folder, 'print.html')
     await writeFile(file, html, { mode: 0o600 })
     await w.loadFile(file)
+    await w.webContents.executeJavaScript('document.fonts.ready.then(() => true)')
     return await action(w)
   } finally {
     w.destroy()
@@ -25,24 +30,42 @@ export function printer(win: BrowserWindow): Printer {
   return {
     list: async () => (await win.webContents.getPrintersAsync()).map((p) => p.name),
     async send(copy, s) {
-      if (s.raw) return spool(s.printer, copy.raw)
+      const printers = await win.webContents.getPrintersAsync()
+      const selected = printers.find((p) => p.name === s.printer)
+      if (!selected) throw Error(t.noPrinter)
+      if (/Microsoft Print to PDF|Microsoft XPS|OneNote|^Fax$/i.test(selected.name))
+        throw Error(t.virtualPrinter)
+      if (s.raw) return spool(selected.name, copy.raw)
       await documentWindow(copy.html, async (w) => {
-        const height = await w.webContents.executeJavaScript('document.body.offsetHeight')
-        await new Promise<void>((resolve, reject) =>
-          w.webContents.print(
-            {
-              silent: true,
-              printBackground: true,
-              deviceName: s.printer,
-              margins: { marginType: 'none' },
-              pageSize: {
-                width: s.width * 1000,
-                height: Math.max(50000, Math.ceil((height * 25400) / 96) + 10000),
-              },
-            },
-            (ok, reason) => (ok ? resolve() : reject(Error(reason || t.printFail))),
-          ),
+        w.setContentSize(Math.ceil((s.width * 96) / 25.4), 600)
+        const height = await w.webContents.executeJavaScript(
+          'document.body.getBoundingClientRect().height',
         )
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => reject(Error(t.printTimeout)), 30000)
+          try {
+            w.webContents.print(
+              {
+                silent: true,
+                printBackground: true,
+                deviceName: selected.name,
+                copies: 1,
+                margins: { marginType: 'none' },
+                pageSize: {
+                  width: s.width * 1000,
+                  height: Math.max(50000, Math.ceil((height * 25400) / 96) + 10000),
+                },
+              },
+              (ok, reason) => {
+                clearTimeout(timer)
+                ok ? resolve() : reject(Error(reason || t.printFail))
+              },
+            )
+          } catch (e) {
+            clearTimeout(timer)
+            reject(e)
+          }
+        })
       })
     },
   }
@@ -81,9 +104,16 @@ function spool(queue: string, data: Buffer) {
       env: { ...process.env, STALL_QUEUE: queue },
       stdio: ['pipe', 'ignore', 'ignore'],
     })
+    const timer = setTimeout(() => {
+      child.kill()
+      reject(Error(t.printTimeout))
+    }, 30000)
     child.on('error', reject)
     child.stdin.on('error', reject)
-    child.on('close', (code) => (code === 0 ? resolve() : reject(Error(t.printFail))))
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      code === 0 ? resolve() : reject(Error(t.printFail))
+    })
     child.stdin.end(data.toString('base64'))
   })
 }

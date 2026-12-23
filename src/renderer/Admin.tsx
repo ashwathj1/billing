@@ -1,9 +1,9 @@
 import React, { useState } from 'react'
-import { Plus } from 'lucide-react'
-import { categories, units, Product, Staff } from '../shared/model'
+import { Plus, Printer, RefreshCw, Store, SlidersHorizontal, HardDrive } from 'lucide-react'
+import { categories, units, Product, Staff, Shop } from '../shared/model'
 import { decimal, paise, money } from '../shared/money'
 import { en as t } from '../shared/en'
-import { call, Field, Choice, Form, useLoad, Modal, message } from './ui'
+import { call, Field, Choice, Form, useLoad, Modal, message, data } from './ui'
 function Active({ v }: { v?: number }) {
   return (
     <label>
@@ -15,15 +15,20 @@ function Active({ v }: { v?: number }) {
 export function Billers() {
   const [list, reload] = useLoad(() => call('staff'))
   const [edit, set] = useState<Partial<Staff>>()
+  const [notice, notify] = useState('')
   return (
     <section className="stack">
       <div className="row">
-        <h1>{t.staff}</h1>
+        <div>
+          <h1>{t.staff}</h1>
+          <p className="page-hint">{t.staffHint}</p>
+        </div>
         <button className="primary" onClick={() => set({})}>
           <Plus />
           {t.newUser}
         </button>
       </div>
+      {notice && <p className="notice success" role="status">{notice}</p>}
       <table>
         <thead>
           <tr>
@@ -67,25 +72,33 @@ export function Billers() {
         <Modal title={edit.id ? t.edit : t.newUser} close={() => set(undefined)}>
           <Form
             save={async (v) => {
-              await call('saveStaff', {
-                name: v.name,
-                pin: v.pin || undefined,
-                active: !!v.active,
-                id: edit.id,
-              })
+              notify('')
+              const name = v.name.trim()
+              if (!name || name.length > 80) throw Error(t.billerNameError)
+              if ((!edit.id || v.pin) && !/^[0-9]{4,6}$/.test(v.pin)) throw Error(t.billerPinError)
+              try {
+                await call('saveStaff', {
+                  name, pin: v.pin || undefined, active: !!v.active, id: edit.id,
+                })
+              } catch (e) {
+                if (message(e) === t.duplicateName) throw Error(t.billerNameTaken)
+                throw e
+              }
+              notify(name + ' — ' + (v.active ? t.billerSaved : t.billerInactive))
               set(undefined)
               reload()
             }}
           >
-            <Field label={t.user} name="name" required defaultValue={edit.name} />
+            <Field label={t.user} name="name" autoFocus autoComplete="off" defaultValue={edit.name} />
             <Field
               label={edit.id ? t.reset : t.pin}
               type="password"
               name="pin"
-              pattern="[0-9]{4,6}"
-              maxLength={6}
-              required={!edit.id}
+              inputMode="numeric"
+              autoComplete="new-password"
+              aria-describedby="biller-pin-hint"
             />
+            <p id="biller-pin-hint">{t.billerPinHint}</p>
             <Active v={edit.active} />
           </Form>
         </Modal>
@@ -100,7 +113,10 @@ export function Products() {
   return (
     <section className="stack">
       <div className="row">
-        <h1>{t.products}</h1>
+        <div>
+          <h1>{t.products}</h1>
+          <p className="page-hint">{t.productHint}</p>
+        </div>
         <button className="primary" onClick={() => set({})}>
           <Plus />
           {t.newItem}
@@ -194,36 +210,51 @@ export function Products() {
     </section>
   )
 }
+
+function readSettings(v: Record<string, string>): Shop {
+  return {
+    name: v.name,
+    address: v.address,
+    phone: v.phone,
+    gstin: v.gstin,
+    fssai: v.fssai,
+    footer: v.footer,
+    width: v.width === '58' ? 58 : 80,
+    printer: v.printer,
+    raw: !!v.raw,
+    inclusive: !!v.inclusive,
+    idle: Number(v.idle),
+    folder: v.folder,
+  }
+}
 export function Settings({ onSaved }: { onSaved?: () => void }) {
   const [folder, choose] = useState<string>()
-  const [s, reload] = useLoad(() => call('settings'))
-  const [printers] = useLoad(() => call('printers'))
-  if (!s) return null
+  const [s] = useLoad(() => call('settings'))
+  const [printers, refreshPrinters] = useLoad(() => call('printers'))
+  const [status, notify] = useState(''),
+    [error, fail] = useState(''),
+    [testing, test] = useState(false)
+  if (!s) return <p>{t.loading}</p>
   return (
-    <section className="stack">
-      <h1>{t.settings}</h1>
-      <div className="card">
-        <Form
-          save={async (v) => {
-            await call('saveSettings', {
-              name: v.name,
-              address: v.address,
-              phone: v.phone,
-              gstin: v.gstin,
-              fssai: v.fssai,
-              footer: v.footer,
-              width: v.width === '58' ? 58 : 80,
-              printer: v.printer,
-              raw: !!v.raw,
-              inclusive: !!v.inclusive,
-              idle: Number(v.idle),
-              folder: v.folder,
-            })
-            reload()
-            onSaved?.()
-            alert(t.saved)
-          }}
-        >
+    <section className="stack settings-page">
+      <div>
+        <h1>{t.settings}</h1>
+        <p className="page-hint">{t.settingsHint}</p>
+      </div>
+      <Form
+        save={async (v) => {
+          fail('')
+          notify('')
+          await call('saveSettings', readSettings(v))
+          onSaved?.()
+          notify(t.saved)
+        }}
+      >
+        <section className="card settings-section">
+          <h2>
+            <Store />
+            {t.shopDetails}
+          </h2>
           <div className="fields">
             {(['name', 'address', 'phone', 'gstin', 'fssai', 'footer'] as const).map((k) => (
               <Field
@@ -234,7 +265,15 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
                 required={['name', 'address', 'phone'].includes(k)}
               />
             ))}
-            <Choice label={t.paper} name="width" values={['58', '80']} value={String(s.width)} />
+          </div>
+        </section>
+        <section className="card settings-section">
+          <h2>
+            <Printer />
+            {t.receiptSettings}
+          </h2>
+          <p>{t.printerHelp}</p>
+          <div className="fields">
             <label>
               {t.printer}
               <select name="printer" defaultValue={s.printer}>
@@ -244,20 +283,52 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
                 ))}
               </select>
             </label>
+            <Choice label={t.paper} name="width" values={['58', '80']} value={String(s.width)} />
+          </div>
+          <div className="settings-actions">
+            <button type="button" onClick={refreshPrinters}>
+              <RefreshCw />
+              {t.refreshPrinters}
+            </button>
+            <button
+              type="button"
+              disabled={testing}
+              onClick={async (e) => {
+                const form = e.currentTarget.form!
+                if (!form.reportValidity()) return
+                const current = readSettings(data(form))
+                test(true)
+                fail('')
+                notify('')
+                try {
+                  await call('testPrint', current)
+                  notify(t.printed)
+                } catch (e) {
+                  fail(message(e))
+                } finally {
+                  test(false)
+                }
+              }}
+            >
+              <Printer />
+              {testing ? t.printing : t.test}
+            </button>
+          </div>
+          <p className="helper">{t.testCurrent}</p>
+          <details>
+            <summary>ESC/POS</summary>
             <label>
               <input type="checkbox" name="raw" defaultChecked={s.raw} />
               ESC/POS
             </label>
-            <button
-              type="button"
-              onClick={() =>
-                call('testPrint')
-                  .then(() => alert(t.printed))
-                  .catch((e) => alert(message(e)))
-              }
-            >
-              {t.test}
-            </button>
+          </details>
+        </section>
+        <section className="card settings-section">
+          <h2>
+            <SlidersHorizontal />
+            {t.billingSettings}
+          </h2>
+          <div className="fields">
             <Field
               name="idle"
               label={t.idle}
@@ -267,47 +338,74 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
               required
               defaultValue={s.idle}
             />
-            <div className="flex gap-2 items-end">
-              <Field name="folder" label={t.folder} value={folder ?? s.folder} readOnly />
-              <button type="button" onClick={() => call('folder').then((v) => v && choose(v))}>
-                {t.chooseFolder}
-              </button>
-            </div>
-            <label>
+            <label className="check-row">
               <input name="inclusive" type="checkbox" defaultChecked={s.inclusive} />
               {t.inclusive}
             </label>
           </div>
-          <p>{t.keep}</p>
-        </Form>
-      </div>
-      <div className="row card">
-        <button
-          onClick={() =>
-            call('backup')
-              .then((v) => alert(v))
-              .catch((e) => alert(message(e)))
-          }
-        >
-          {t.backup}
-        </button>
-        <button
-          onClick={async () => {
-            if (!confirm(t.overwrite)) return
-            try {
-              const safety = await call('restoreBackup')
-              if (safety) {
-                alert(t.safety + ' ' + safety)
-                location.reload()
-              }
-            } catch (e) {
-              alert(message(e))
-            }
-          }}
-        >
-          {t.restoreBackup}
-        </button>
-      </div>
+        </section>
+        <section className="card settings-section">
+          <h2>
+            <HardDrive />
+            {t.backupSettings}
+          </h2>
+          <div className="folder-field">
+            <Field name="folder" label={t.folder} value={folder ?? s.folder} readOnly />
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const v = await call('folder')
+                  if (v) choose(v)
+                } catch (e) {
+                  fail(message(e))
+                }
+              }}
+            >
+              {t.chooseFolder}
+            </button>
+          </div>
+          <div className="settings-actions">
+            <button
+              type="button"
+              onClick={async () => {
+                fail('')
+                notify('')
+                try {
+                  notify(await call('backup'))
+                } catch (e) {
+                  fail(message(e))
+                }
+              }}
+            >
+              {t.backup}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!confirm(t.overwrite)) return
+                try {
+                  const safety = await call('restoreBackup')
+                  if (safety) {
+                    alert(t.safety + ' ' + safety)
+                    location.reload()
+                  }
+                } catch (e) {
+                  fail(message(e))
+                }
+              }}
+            >
+              {t.restoreBackup}
+            </button>
+          </div>
+        </section>
+        {status && (
+          <p className="notice success" role="status">
+            {status}
+          </p>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </Form>
     </section>
   )
 }

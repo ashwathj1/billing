@@ -4,7 +4,7 @@ import { dispatch, routes } from '../../src/main/ipc'
 it('denies all admin handlers directly', () => {
   const { c } = register()
   for (const k of Object.keys(routes)) {
-    if (!['start', 'products', 'logout', 'create', 'own', 'quote', 'retry', 'touch'].includes(k))
+    if (!['start', 'products', 'logout', 'create', 'own', 'quote', 'retry', 'touch', 'pendingPrints'].includes(k))
       expect(() => dispatch(c, k), k).toThrow('Access denied')
   }
   expect(() => dispatch(c, 'products', { role: 'admin' })).toThrow()

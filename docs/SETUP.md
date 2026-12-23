@@ -3,7 +3,7 @@
 ## Start on the shop computer
 
 1. Use Windows 10 or 11 x64. Check the clock and install the printer driver. Print a Windows test page.
-2. Choose a permanent writable local folder, for example `C:\Users\Shop\Billing`. Avoid temporary folders, shared drives and cloud sync. Right-click **SweetStallBilling-Portable-1.1.0.zip** and choose **Extract All**.
+2. Choose a permanent writable local folder, for example `C:\Users\Shop\Billing`. Avoid temporary folders, shared drives and cloud sync. Right-click **SweetStallBilling-Portable-1.2.0.zip** and choose **Extract All**.
 3. Open the extracted folder. Keep **Setup.exe** and **Register.zip** together. Leave the inner ZIP compressed. Double-click **Setup.exe** and choose **Install**. It checks the archive, creates a **Sweet Stall Billing** subfolder and unpacks the app there. Leave **Open Sweet Stall Billing** checked and choose **Finish**.
 4. On first launch, give the software owner **activation-request.txt** from the new subfolder, for example by USB. Put the returned **SweetStall.lic** beside **Sweet Stall Billing.exe** and choose **Check license**. If you closed the prompt, open the app again.
 5. Enter the shop name, address and phone number. Set and confirm an admin password of at least eight characters, up to 72 UTF-8 bytes. Store the one-time recovery key separately and sign in as **Admin**.
@@ -24,7 +24,7 @@ The license controls the stock application's startup. Files can still be copied 
 
 ## Set up receipts
 
-Open **Shop settings**. Complete the GSTIN, FSSAI number and footer. Choose **58** or **80** to match the roll and driver settings. Choose the installed printer, save changes, then press **Test Print**. Enable end-of-document cutting in the printer driver if supported.
+Open **Shop settings**. Complete the GSTIN, FSSAI number and footer. Choose **58** for the small receipt roll or **80** for a wider roll, matching the driver settings. Select the actual installed thermal printer, then press **Test Print**. Test Print uses the values currently shown. Save changes after testing. PDF, XPS, OneNote and Fax queues are not receipt printers. Enable end-of-document cutting in the printer driver if supported.
 
 If the driver cannot render receipts correctly, select an explicit Windows printer that supports ESC/POS, enable **ESC/POS**, save and test again. This mode uses raw printer commands, including cut. It supports ASCII text only. Use driver printing for other characters.
 
@@ -41,7 +41,7 @@ The live database is `Sweet Stall Billing\Data\register.sqlite` under the extrac
 
 ## Build from source
 
-Use Windows x64 with Node.js 22.12 or newer, npm, NSIS 3 and internet access for dependencies and build tools. Install NSIS in its standard folder or put `makensis.exe` on PATH. Windows PowerShell and .NET Framework provide the ZIP functions. If the native driver needs compilation, install Python and Visual Studio Build Tools with Desktop development with C++. Close the app before switching between test and desktop commands.
+Use Windows x64 with Node.js 22.12 or newer, npm and internet access for dependencies and build tools. The build uses NSIS in its standard installation folder when present, otherwise it downloads a local compiler through electron-builder; administrator rights are not needed. Windows PowerShell and .NET Framework provide the ZIP functions. If the native driver needs compilation, install Python and Visual Studio Build Tools with Desktop development with C++. Close the app before switching between test and desktop commands.
 
 | Command | Purpose |
 | --- | --- |
@@ -50,8 +50,16 @@ Use Windows x64 with Node.js 22.12 or newer, npm, NSIS 3 and internet access for
 | `npm run dev` | Prepare Electron dependencies, build and open the local app. |
 | `npm run seed` | Open a development register for guided sample setup. |
 | `npm run e2e` | Run Playwright against Electron with temporary data and simulated printing. |
-| `npm run dist` | Create `dist/SweetStallBilling-Portable-1.1.0.zip` with Setup.exe, Register.zip and instructions. |
+| `npm run dist` | Create `dist/SweetStallBilling-Portable-1.2.0.zip` with Setup.exe, Register.zip and instructions. |
 
 For a local build, run `npm run license:key` first. The build reuses this key and embeds only its public half. On a separate build machine, set `STALL_LICENSE_PUBLIC_KEY` to the public Base64 line from the publisher. For GitHub Actions, set the repository variable of that name before running **Windows portable ZIP**. The workflow runs the native tests, builds the ZIP and runs `packaging/check.ps1` to verify extraction and refusal of bad or repeated setup attempts.
 
 The license signature is independent of Windows executable signing. No Windows signing certificate is included. Before distribution, verify the release on a clean offline machine without Node.js. Check first activation, startup after a reboot, both paper widths, three copies, cutting, failed print recovery, exports and backup restoration. Close the app and copy the entire folder to another path or PC. That copy should ask for approval before showing the register.
+
+## Main-folder setup files
+
+The delivery places `Setup.exe` and `Register.zip` directly in `W:\billing-software`. Keep them together. The source build also writes the pair beside package.json. Setup extracts a sibling `Sweet Stall Billing` folder and never overwrites an existing installation.
+
+## Pending print jobs
+
+A failed print does not lose the bill. Use Retry print on the saved receipt, or Bills waiting to print on the register. Admins see the queue on Bills. The queue survives restarting the app and resumes with the first copy not yet acknowledged. After a timeout or power loss, check the physical output and Windows queue before retrying because acknowledgement may have been interrupted. Backup restoration clears old pending print jobs; use admin Reprint if a restored bill needs printing.

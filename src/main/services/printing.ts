@@ -1,10 +1,10 @@
-import { customer58 } from '../../print/templates/customer58'
+﻿import { customer58 } from '../../print/templates/customer58'
 import { customer80 } from '../../print/templates/customer80'
 import { kitchen58 } from '../../print/templates/kitchen58'
 import { kitchen80 } from '../../print/templates/kitchen80'
 import { auditCopy58 } from '../../print/templates/auditCopy58'
 import { auditCopy80 } from '../../print/templates/auditCopy80'
-import { Copy } from '../../print/templates/layout'
+import { Copy, escapeHtml } from '../../print/templates/layout'
 import { DB, log, settings } from '../db'
 import { Bill } from '../../shared/bill'
 import { Shop, User } from '../../shared/model'
@@ -14,65 +14,109 @@ export type Printer = {
   list: () => Promise<string[]>
   send: (copy: Copy, s: Shop) => Promise<void>
 }
-type Pending = { bill: Bill; duplicate: boolean; next: number; owner: number }
-export type PrintContext = {
-  db: DB
-  printer?: Printer
-  pending?: Map<number, Pending>
-  printing?: boolean
+type Pending = {
+  bill_id: number
+  owner: number
+  snapshot_json: string
+  duplicate: number
+  next_copy: number
 }
+export type PrintContext = { db: DB; printer?: Printer; printing?: boolean }
 export function copies(b: Bill, s: Shop, duplicate = false) {
   return (
     s.width === 58 ? [customer58, kitchen58, auditCopy58] : [customer80, kitchen80, auditCopy80]
   ).map((f) => f(b, s, duplicate))
 }
+export function enqueue(c: PrintContext, u: User, b: Bill, duplicate = false) {
+  c.db
+    .prepare(
+      'INSERT OR REPLACE INTO print_jobs(bill_id,owner,snapshot_json,duplicate,next_copy) VALUES(?,?,?,?,0)',
+    )
+    .run(b.id, u.id, JSON.stringify(b), +duplicate)
+}
+export function pending(c: PrintContext, u: User) {
+  const rows = c.db
+    .prepare(
+      'SELECT * FROM print_jobs ' +
+        (u.role === 'admin' ? '' : 'WHERE owner=? ') +
+        'ORDER BY bill_id DESC',
+    )
+    .all(...(u.role === 'admin' ? [] : [u.id])) as Pending[]
+  return rows.map((r) => ({
+    id: r.bill_id,
+    bill_no: (JSON.parse(r.snapshot_json) as Bill).bill_no,
+    next: r.next_copy,
+  }))
+}
 export async function print(c: PrintContext, u: User, b: Bill, duplicate = false, retry = false) {
   if (c.printing) throw Error(t.busyPrinter)
-  const jobs = (c.pending ??= new Map())
-  const job = retry ? jobs.get(b.id) : { bill: b, duplicate, next: 0, owner: u.id }
-  if (!job || job.owner !== u.id) throw Error(t.noJob)
+  if (!retry) enqueue(c, u, b, duplicate)
+  const job = c.db.prepare('SELECT * FROM print_jobs WHERE bill_id=?').get(b.id) as
+    | Pending
+    | undefined
+  if (!job || (job.owner !== u.id && u.role !== 'admin')) throw Error(t.noJob)
   c.printing = true
   try {
-    const s = settings(c.db),
-      pages = copies(job.bill, s, job.duplicate)
+    const pages = copies(JSON.parse(job.snapshot_json), settings(c.db), !!job.duplicate)
     if (!c.printer) throw Error(t.printFail)
-    for (; job.next < pages.length; job.next++) await c.printer.send(pages[job.next], s)
-    jobs.delete(b.id)
+    for (; job.next_copy < pages.length; job.next_copy++) {
+      await c.printer.send(pages[job.next_copy], settings(c.db))
+      c.db.prepare('UPDATE print_jobs SET next_copy=? WHERE bill_id=?').run(job.next_copy + 1, b.id)
+    }
+    c.db.prepare('DELETE FROM print_jobs WHERE bill_id=?').run(b.id)
     return { bill: b, failure: '' }
   } catch (e) {
-    jobs.clear()
-    jobs.set(b.id, job)
-    return { bill: b, failure: t.printFail + ' · ' + (e instanceof Error ? e.message : '') }
+    return {
+      bill: b,
+      failure: t.printFail + ' · ' + (e instanceof Error ? e.message : ''),
+    }
   } finally {
     c.printing = false
   }
 }
 export function reprint(c: PrintContext, u: User, id: number) {
-  const b = bill(c.db, id)
   if (c.printing) throw Error(t.busyPrinter)
-  log(c.db, u, 'REPRINT', 'bill', id, undefined, { bill_no: b.bill_no }, t.duplicate)
-  return print(c, u, b, true)
+  const b = bill(c.db, id)
+  c.db.transaction(() => {
+    log(c.db, u, 'REPRINT', 'bill', id, undefined, { bill_no: b.bill_no }, t.duplicate)
+    enqueue(c, u, b, true)
+  })()
+  return print(c, u, b, true, true)
 }
 export function retry(c: PrintContext, u: User, id: number) {
-  const job = c.pending?.get(id)
-  if (!job || job.owner !== u.id) throw Error(t.noJob)
-  return print(c, u, job.bill, job.duplicate, true)
+  const job = c.db.prepare('SELECT * FROM print_jobs WHERE bill_id=?').get(id) as
+    | Pending
+    | undefined
+  if (!job || (job.owner !== u.id && u.role !== 'admin')) throw Error(t.noJob)
+  return print(c, u, JSON.parse(job.snapshot_json), !!job.duplicate, true)
 }
-export async function testPrint(c: PrintContext) {
-  const s = settings(c.db)
+export async function testPrint(c: PrintContext, override?: Shop) {
+  if (c.printing) throw Error(t.busyPrinter)
+  const s = override ?? settings(c.db)
   if (!c.printer) throw Error(t.printFail)
-  await c.printer.send(
-    {
-      title: t.test,
-      html:
-        '<style>@page{margin:0}body{font:bold 12pt monospace;text-align:center}</style>' +
-        t.test +
-        '<br>' +
-        s.width +
-        ' mm',
-      raw: Buffer.from('\x1b@' + t.test + ' ' + s.width + ' mm\n\n\n\n\x1dV\x00'),
-      rows: [t.test],
-    },
-    s,
-  )
+  c.printing = true
+  try {
+    await c.printer.send(
+      {
+        title: t.test,
+        html:
+          '<!doctype html><meta charset="utf-8"><style>@page{margin:0}*{box-sizing:border-box}body{width:' +
+          (s.width === 58 ? 48 : 72) +
+          'mm;margin:2mm ' +
+          (s.width === 58 ? 5 : 4) +
+          'mm;font:12pt/1.4 monospace;overflow-wrap:anywhere;text-align:center}</style><b>' +
+          escapeHtml(s.name) +
+          '</b><p>' +
+          t.test +
+          '</p><p>' +
+          s.width +
+          ' mm</p><hr><p>0123456789<br>ABCDEFGHIJKLMNOPQRSTUVWXYZ</p>',
+        raw: Buffer.from('\x1b@' + t.test + ' ' + s.width + ' mm\n0123456789\n\n\n\n\x1dV\x00'),
+        rows: [t.test],
+      },
+      s,
+    )
+  } finally {
+    c.printing = false
+  }
 }

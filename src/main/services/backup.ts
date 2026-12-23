@@ -7,6 +7,7 @@ import { DB, settings, setting, open } from '../db'
 import { today, now, shop } from '../../shared/model'
 import { PrintContext } from './printing'
 import type { User } from '../../shared/model'
+import { printJobs } from '../db/migrations/002'
 
 function snapshot(db: DB, dest: string) {
   const tmp = dest + '.' + randomUUID() + '.tmp'
@@ -42,8 +43,7 @@ function validate(db: DB, source: string, tmp: string) {
       "SELECT name,sql FROM sqlite_master WHERE type IN ('table','trigger','index') AND name NOT LIKE 'sqlite_%' ORDER BY name"
     if (
       other.pragma('integrity_check', { simple: true }) !== 'ok' ||
-      other.pragma('user_version', { simple: true }) !== 1 ||
-      JSON.stringify(db.prepare(tables).all()) !== JSON.stringify(other.prepare(tables).all()) ||
+      ![1, 2].includes(Number(other.pragma('user_version', { simple: true }))) ||
       (other.pragma('foreign_key_check') as unknown[]).length ||
       !other.prepare("SELECT id FROM users WHERE role='admin'").get() ||
       !setting(other, 'recovery')
@@ -51,6 +51,16 @@ function validate(db: DB, source: string, tmp: string) {
       throw Error(labels.badBackup)
     shop.parse(settings(other))
     snapshot(other, tmp)
+    const staged = new Database(tmp)
+    try {
+      if (staged.pragma('user_version', { simple: true }) === 1) staged.exec(printJobs)
+      if (JSON.stringify(db.prepare(tables).all()) !== JSON.stringify(staged.prepare(tables).all()))
+        throw Error(labels.badBackup)
+      // Restoring sales must not resurrect old physical print jobs.
+      staged.prepare('DELETE FROM print_jobs').run()
+    } finally {
+      staged.close()
+    }
   } finally {
     other.close()
   }
@@ -87,7 +97,6 @@ export function restore(c: PrintContext & { user?: User }, source: string) {
       c.db = open(file)
     }
     delete c.user
-    c.pending?.clear()
     return safety
   } finally {
     rmSync(tmp, { force: true })

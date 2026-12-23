@@ -10,11 +10,25 @@
 ## Register behavior
 
 - One local register uses one Electron window and one main-process session. Only billers issue sales. The admin handles corrections. Optional biller voids stay disabled. Printed audit IDs are stable account numbers, never personal PINs.
-- The npm stable Electron tag selects the desktop version during installation. Keep the generated lockfile with a release. The development command rebuilds into local files and opens Electron without a server. Node.js and Electron use separate native SQLite builds.
+- Electron is pinned to the tested desktop version. Keep the generated lockfile with a release. The development command rebuilds into local files and opens Electron without a server. The SQLite driver is pinned to better-sqlite3 13.2.0: its N-API binding replaces the v12 V8 binding that failed to compile against Electron 45.8.2.
 - Currency uses integer paise. Rates and quantities are decimal strings, scaled for integer arithmetic. Quantities support three decimal places and tax rates two. Round the line amount and tax half up to paise. CGST receives any odd paise. Round the final total half up to the nearest rupee. A blank received amount means exact payment. Zero-total bills are rejected.
 - Saved items retain their original price, rate, unit and GST mode during corrections. New products use current rates under the bill's original tax mode. Saving an edit assumes the displayed difference was settled. The revision preserves the previous received amount. A restore returns the status to ACTIVE and retains revision history.
 - Monthly filters affect the screen totals. Gap checks and exports cover the whole month. Sales count only non-voided rows. Products rank by line sales before bill-level rounding. Spreadsheet rupee amounts use exact decimal text.
-- Each copy is a separate print job. The Windows driver controls cutting for HTML jobs. Raw ESC/POS is an explicit fallback to avoid double printing after uncertain driver errors. A spooler acknowledgement cannot confirm physical output. Retry state is temporary. Reprints require admin access.
+- Each copy is a separate print job. The Windows driver controls cutting for HTML jobs. Raw ESC/POS is an explicit fallback to avoid double printing after uncertain driver errors. A spooler acknowledgement cannot confirm physical output. Retry state is stored in SQLite and survives restart. Reprints require admin access.
 - Backups use SQLite VACUUM INTO for a consistent snapshot, including committed WAL changes. Restore validates and stages a replacement, saves the prior register and carries forward higher daily counters to avoid reusing issued numbers. Restoring an older file may therefore leave sequence gaps.
 - Sample setup requires an empty development catalog. Run `npm run seed`, complete setup if necessary, sign in as admin and choose both sample PINs. No default credentials are embedded. All 15 sample products use illustrative GST and HSN values.
 - The optional manual Windows build workflow supplies a native build and test path for contributors on other platforms. Playwright uses a disposable user data directory and fake printer only in unpackaged test runs.
+
+## December 2026 usability and printing update
+
+- The single desktop app now has a compact register, grouped admin navigation, and separate settings sections for shop details, printing, billing and backups. The minimum desktop window keeps checkout visible.
+- New shops default to 58 mm for the requested small thermal printer. Existing shop settings are not overwritten.
+- A printer must be explicitly selected. Known interactive virtual printers are rejected with a clear message rather than silently falling back to an unrelated Windows queue. Test Print uses the form's current settings without silently saving them.
+- Schema v2 adds durable print jobs. Bill creation and its print job commit together. Each acknowledged copy advances the job; failed jobs are retained independently and can be retried after restart by their owner or an admin. A crash between physical printing and acknowledgement can still cause a duplicate on retry. Restoring a backup deliberately clears old print jobs; admin reprint remains available.
+- Version 1 databases migrate in place and version 1 backups are upgraded in a staging copy before restore. Back up before changing versions.
+- The build pins Electron 45.8.2 and electron-builder 26.18.0 alongside the lockfile. It can use electron-builder's cached NSIS compiler without an administrator install. It writes Setup.exe and Register.zip into the source root, in addition to the distribution ZIP. For this delivery both files are copied to W:\billing-software as requested.
+- Receipt rendering is checked with Electron printToPDF at both paper widths; real paper output and cutting require the shop's physical printer.
+
+## Receipt layout
+
+The customer receipt follows the supplied thermal bill photo. It centers the shop heading and contact details, shows the payment type, bill number, date, time and biller, then lists items under ITEM, QTY, PRICE and AMOUNT. Long names wrap above the numbers. The final total appears in bold between dashed lines. The GST breakdown, payment and change reflect the saved sale. The kitchen slip omits prices. See Receipt-58mm.pdf in the delivery folder for an example with sample data.

@@ -3,17 +3,19 @@ import { createHash } from 'node:crypto'
 import { createReadStream, existsSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { getMakeNsisPath } from 'app-builder-lib/out/toolsets/windows.js'
 
 if (process.platform !== 'win32') throw Error('Build the Windows release on Windows x64.')
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 const dist = resolve('dist')
 const app = join(dist, 'win-unpacked')
 const result = join(dist, 'SweetStallBilling-Portable-' + version + '.zip')
-const compiler =
+const installedCompiler =
   [process.env['ProgramFiles(x86)'], process.env.ProgramFiles]
     .filter(Boolean)
     .map((root) => join(root, 'NSIS', 'makensis.exe'))
-    .find(existsSync) ?? 'makensis.exe'
+    .find(existsSync)
+const compiler = installedCompiler ? { path: installedCompiler } : await getMakeNsisPath()
 
 async function sha256(path) {
   const hash = createHash('sha256')
@@ -50,13 +52,15 @@ try {
   archive(app, payload, 'Optimal')
   const digest = await sha256(payload)
   execFileSync(
-    compiler,
+    compiler.path,
     ['/V3', '/DOUTPUT=' + setup, '/DPAYLOAD_SHA256=' + digest, resolve('packaging/setup.nsi')],
-    { stdio: 'inherit' },
+    { stdio: 'inherit', env: { ...process.env, ...compiler.env } },
   )
   await copyFile('packaging/Read me.txt', join(staging, 'Read me.txt'))
   await rm(result, { force: true })
   archive(staging, result, 'NoCompression')
+  await copyFile(payload, resolve('Register.zip'))
+  await copyFile(setup, resolve('Setup.exe'))
   console.log('Portable release ready at ' + result)
 } finally {
   await rm(staging, { recursive: true, force: true })

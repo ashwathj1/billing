@@ -18,6 +18,7 @@ import { decimal, money, paise, scaled } from '../shared/money'
 import { Bill, Cart, payments, Quote } from '../shared/bill'
 import { en as t } from '../shared/en'
 import { call, useLoad, Modal, message, Field } from './ui'
+import { PrintQueue } from './PrintQueue'
 const icons = { Sweets: Candy, Drinks: Milk, Snacks: Popcorn, Other: Package }
 export function adjust(cart: Cart, id: number, step: number) {
   const item = cart.find((x) => x.id === id)
@@ -207,7 +208,10 @@ export function Register({
     <main className="register">
       <section className="catalog stack">
         <div className="row">
-          <h1>{t.products}</h1>
+          <div>
+            <h1>{t.register}</h1>
+            <p className="page-hint">{t.catalogHint}</p>
+          </div>
           <button disabled={busy} onClick={() => show(true)}>
             <History />
             {t.today}
@@ -217,6 +221,7 @@ export function Register({
           <Search className="absolute left-4 top-5 text-stone-500" />
           <input
             className="pl-12 py-4"
+            aria-label={t.search}
             placeholder={t.search}
             value={query}
             onChange={(e) => search(e.target.value)}
@@ -236,6 +241,7 @@ export function Register({
             </button>
           ))}
         </div>
+        <PrintQueue revision={receipt?.bill.id} />
         <div className="tiles">
           {found?.map((p) => {
             const Icon = icons[p.category]
@@ -244,7 +250,7 @@ export function Register({
                 key={p.id}
                 disabled={busy}
                 onClick={() => {
-                  set(adjust(cart, p.id, 1))
+                  set((current) => adjust(current, p.id, 1))
                   select(p.id)
                 }}
               >
@@ -262,7 +268,13 @@ export function Register({
             )
           })}
         </div>
-        {!found?.length && <p>{t.noMatch}</p>}
+        {!found?.length && (
+          <div className="empty-state">
+            <Package size={32} />
+            <p>{products?.length ? t.noMatch : t.noProducts}</p>
+          </div>
+        )}
+        <p className="keyboard-hints">{t.shortcuts}</p>
       </section>
       <fieldset className="basket" disabled={busy}>
         <div className="row">
@@ -367,29 +379,46 @@ export function Register({
           onClick={generate}
         >
           <Printer />
-          {t.generate} · F9
+          {busy ? t.printing : t.generate} · F9
         </button>
       </fieldset>
       {history && <Today close={() => show(false)} />}
       {receipt && (
-        <Modal title={t.success} close={() => saved(undefined)}>
+        <Modal
+          title={t.success}
+          close={() => {
+            if (!busy) saved(undefined)
+          }}
+        >
+          <p className={'notice ' + (receipt.failure ? 'warning' : 'success')} role="status">
+            {receipt.failure ? t.printHelp : t.allCopiesSent}
+          </p>
           <Details b={receipt.bill} />
           {receipt.failure && (
             <>
               <p role="alert">{receipt.failure}</p>
               <button
-                onClick={() =>
-                  call('retry', receipt.bill.id)
-                    .then(saved)
-                    .catch((e) => alert(message(e)))
-                }
+                disabled={busy}
+                onClick={async () => {
+                  if (lock.current) return
+                  lock.current = true
+                  wait(true)
+                  try {
+                    saved(await call('retry', receipt.bill.id))
+                  } catch (e) {
+                    saved({ ...receipt, failure: message(e) })
+                  } finally {
+                    lock.current = false
+                    wait(false)
+                  }
+                }}
               >
                 {t.retry}
               </button>
             </>
           )}
           <div className="mt-4">
-            <button className="primary w-full" onClick={() => saved(undefined)}>
+            <button className="primary w-full" disabled={busy} onClick={() => saved(undefined)}>
               {t.newBill}
             </button>
           </div>

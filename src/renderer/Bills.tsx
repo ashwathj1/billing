@@ -4,6 +4,7 @@ import { money } from '../shared/money'
 import { en as t } from '../shared/en'
 import { Details, Breakdown, adjust } from './Register'
 import { useLoad, call, Modal, message, Field } from './ui'
+import { PrintQueue } from './PrintQueue'
 const stamp = (v: string) => v.slice(0, 19).replace('T', ' ')
 function Editor({ b, done, cancel }: { b: Bill; done: () => void; cancel: () => void }) {
   const [list] = useLoad(() => call('products'))
@@ -227,6 +228,7 @@ export function Bills() {
   return (
     <section className="stack">
       <h1>{t.bills}</h1>
+      <PrintQueue />
       <input placeholder={t.find} value={text} onChange={(e) => set(e.target.value)} />
       <Rows rows={rows ?? []} reload={reload} />
     </section>

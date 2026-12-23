@@ -1,15 +1,20 @@
-Sweet Stall Billing for Windows x64
+﻿SWEET STALL BILLING 1.2.0
 
-1. Extract the entire download to a writable local folder on the billing computer.
-   Keep Setup.exe and Register.zip together. Leave Register.zip compressed.
-2. Run Setup.exe. It checks the files and unpacks the Sweet Stall Billing folder.
-   Choose Finish to launch the app.
-3. For first use, send the software owner the activation-request.txt file from
-   the new folder. Save the returned SweetStall.lic in that same folder and
-   choose Check license. This can be done offline with a USB drive.
-4. Complete shop setup. Save the admin recovery key somewhere safe.
-5. Next time, open Sweet Stall Billing.exe inside the new folder directly.
-   You can create a desktop shortcut. Moving the folder requires a new license.
+1. Keep Setup.exe and Register.zip together in a permanent local folder.
+2. Double-click Setup.exe. It creates a Sweet Stall Billing subfolder.
+3. Complete offline activation using the software owner's returned SweetStall.lic.
+4. Open Sweet Stall Billing\Sweet Stall Billing.exe for daily use.
 
-Keep the Data folder with the application. Back up your sales to another drive.
-Setup never replaces an existing Sweet Stall Billing folder.
+The application works offline without Node.js. Do not move the activated application
+folder. Shop records are stored in its Data folder. Setup does not replace an
+existing application folder or import records automatically.
+
+SMALL RECEIPT PRINTER
+Connect the thermal printer and install its Windows driver. In Admin > Shop settings,
+select the printer and paper width 58 mm (or 80 mm for a wide roll). Test Print uses
+the settings on screen. Save changes afterward. Each bill saves first, then prints
+customer, kitchen and audit copies. Failed jobs remain in Bills waiting to print,
+even after restart. Check the Windows print queue before retrying after a timeout.
+
+Back up the register regularly. Physical paper output and cutting must be tested
+with the shop printer. PDF, XPS, OneNote and Fax are not thermal receipt printers.

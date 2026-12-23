@@ -1,10 +1,18 @@
-import { Dashboard, Monthly } from './Reports'
-import { LayoutDashboard, CalendarDays } from 'lucide-react'
+﻿import { Dashboard, Monthly } from './Reports'
+import {
+  LayoutDashboard,
+  CalendarDays,
+  ReceiptText,
+  ScrollText,
+  Users,
+  Settings as Cog,
+  Package,
+  LogOut,
+  HardDrive,
+} from 'lucide-react'
 import { Bills, Activity } from './Bills'
-import { ReceiptText, ScrollText } from 'lucide-react'
 import { Register } from './Register'
 import React, { useState } from 'react'
-import { Users, Settings as Cog, Package, LogOut } from 'lucide-react'
 import { en as t } from '../shared/en'
 import { User } from '../shared/model'
 import { call, Logo } from './ui'
@@ -13,10 +21,10 @@ const pages = {
   dashboard: [LayoutDashboard, Dashboard],
   monthly: [CalendarDays, Monthly],
   bills: [ReceiptText, Bills],
-  activity: [ScrollText, Activity],
   products: [Package, Products],
   staff: [Users, Billers],
   settings: [Cog, Settings],
+  activity: [ScrollText, Activity],
 } as const
 type Page = keyof typeof pages
 export function Shell({ user, shop, refresh }: { user: User; shop: string; refresh: () => void }) {
@@ -48,13 +56,23 @@ export function Shell({ user, shop, refresh }: { user: User; shop: string; refre
   const PageView = pages[page][1]
   return (
     <>
-      <header>
-        <Logo />
-        <strong className="truncate">{shop}</strong>
-        <div className="flex gap-4 items-center">
-          <b>
-            {user.name} · #{user.id}
-          </b>
+      <header className="app-header">
+        <div className="shop-heading">
+          <Logo />
+          <span className="header-divider" />
+          <strong className="truncate">{shop}</strong>
+        </div>
+        <div className="session-controls">
+          <span className="offline-badge">
+            <span />
+            {t.offline}
+          </span>
+          <div className="user-label">
+            <b>{user.name}</b>
+            <small>
+              {admin ? t.admin : t.biller} · #{user.id}
+            </small>
+          </div>
           <button
             onClick={() => {
               if (!dirty.current || confirm(t.discard)) {
@@ -72,16 +90,31 @@ export function Shell({ user, shop, refresh }: { user: User; shop: string; refre
         <Register user={user.id} dirty={dirty} />
       ) : (
         <div className="workspace">
-          <nav>
-            {(Object.keys(pages) as Page[]).map((k) => {
-              const Icon = pages[k][0]
-              return (
-                <button key={k} aria-pressed={page === k} onClick={() => go(k)}>
-                  <Icon />
-                  {t[k]}
-                </button>
-              )
-            })}
+          <nav aria-label={t.manage}>
+            {(
+              [
+                ['overview', ['dashboard', 'bills', 'monthly']],
+                ['manage', ['products', 'staff']],
+                ['administration', ['settings', 'activity']],
+              ] as const
+            ).map(([title, links]) => (
+              <div className="nav-group" key={title}>
+                <p>{t[title]}</p>
+                {links.map((k) => {
+                  const Icon = pages[k][0]
+                  return (
+                    <button key={k} aria-pressed={page === k} onClick={() => go(k)}>
+                      <Icon />
+                      {t[k]}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+            <div className="nav-footer">
+              <HardDrive size={16} />
+              <small>{t.connectionHint}</small>
+            </div>
           </nav>
           <main className="panel">
             {page === 'settings' ? <Settings onSaved={refresh} /> : <PageView />}

@@ -1,6 +1,7 @@
 import { en as labels } from '../../shared/en'
 import Database from 'better-sqlite3'
 import { schema } from './migrations/001'
+import { printJobs } from './migrations/002'
 import { now, Shop, User } from '../../shared/model'
 export type DB = Database.Database
 export function open(file: string) {
@@ -10,7 +11,8 @@ export function open(file: string) {
   db.pragma('synchronous = FULL')
   const version = db.pragma('user_version', { simple: true })
   if (!version) db.transaction(() => db.exec(schema))()
-  else if (version !== 1) throw Error(labels.unsupported)
+  else if (version !== 1 && version !== 2) throw Error(labels.unsupported)
+  if (version !== 2) db.transaction(() => db.exec(printJobs))()
   return db
 }
 export function setting(db: DB, key: string) {

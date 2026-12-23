@@ -22,8 +22,8 @@ export function Logo() {
   return (
     <div className="flex gap-3 items-center">
       <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden>
-        <rect width="48" height="48" rx="14" fill="#8c263d" />
-        <g fill="#ffbd4c" stroke="#8c263d" strokeWidth="2">
+        <rect width="48" height="48" rx="12" fill="#17665a" />
+        <g fill="#f2cf83" stroke="#17665a" strokeWidth="2">
           <circle cx="24" cy="16" r="8" />
           <circle cx="16" cy="28" r="8" />
           <circle cx="32" cy="28" r="8" />
@@ -37,7 +37,8 @@ export function Logo() {
         />
       </svg>
       <strong className="text-xl">
-        {t.brand} <span className="text-wine">{t.billing}</span>
+        {t.brand}
+        <span className="brand-subtitle">{t.billing}</span>
       </strong>
     </div>
   )
@@ -112,10 +113,12 @@ export function Form({
       className="stack"
       onSubmit={async (e) => {
         e.preventDefault()
+        if (busy) return
+        const values = data(e.currentTarget)
         wait(true)
         set('')
         try {
-          await save(data(e.currentTarget))
+          await save(values)
         } catch (err) {
           set(message(err))
         } finally {
@@ -123,11 +126,13 @@ export function Form({
         }
       }}
     >
-      {children}
-      {error && <p role="alert">{error}</p>}
-      <button className="primary" disabled={busy}>
-        {t.save}
-      </button>
+      <fieldset disabled={busy} className="stack form-fields">
+        {children}
+        {error && <p role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>
+          {busy ? t.working : t.save}
+        </button>
+      </fieldset>
     </form>
   )
 }

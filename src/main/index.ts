@@ -70,7 +70,13 @@ else
     })
     c.printer = printer(win)
     if (!protectedBuild && process.env.STALL_TEST_DIR)
-      c.printer = { list: async () => [], send: async () => {} }
+      c.printer = {
+        list: async () => ['Test thermal printer'],
+        send: async (copy) => {
+          if (process.env.STALL_TEST_PRINT_FAILURE === '1' && copy.title === en.kitchen)
+            throw Error('Test printer offline')
+        },
+      }
     c.seeding = !protectedBuild && process.argv.includes('--seed')
     c.choose = async (folder) => {
       const result = await dialog.showOpenDialog(

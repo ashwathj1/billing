@@ -10,7 +10,7 @@ export const shop = z.object({
   fssai: z.string().max(25).default(''),
   footer: z.string().max(250).default(labels.thanks),
   raw: z.boolean().default(false),
-  width: z.union([z.literal(58), z.literal(80)]).default(80),
+  width: z.union([z.literal(58), z.literal(80)]).default(58),
   printer: z.string().max(300).default(''),
   inclusive: z.boolean().default(true),
   idle: z.number().int().min(1).max(480).default(10),

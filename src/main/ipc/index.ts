@@ -80,13 +80,19 @@ export const routes = {
   ),
   restore: route('admin', id, (c, u, v) => corrections.changeStatus(c.db, u, v)),
   printers: route('admin', none, (c) => c.printer?.list() ?? Promise.resolve([])),
-  testPrint: route('admin', none, (c) => printing.testPrint(c)),
+  testPrint: route('admin', shop.optional(), (c, u, v) => printing.testPrint(c, v)),
+  pendingPrints: route('either', none, (c, u) => printing.pending(c, u)),
   reprint: route('admin', id, (c, u, v) => printing.reprint(c, u, v)),
   retry: route('either', id, (c, u, v) => printing.retry(c, u, v)),
   quote: route('biller', cart, (c, u, v) => quote(c.db, v)),
   create: route('biller', checkout, (c, u, v) => {
     if (c.printing) throw Error(labels.busyPrinter)
-    return printing.print(c, u, create(c.db, u, v))
+    const b = c.db.transaction(() => {
+      const saved = create(c.db, u, v)
+      printing.enqueue(c, u, saved)
+      return saved
+    })()
+    return printing.print(c, u, b, false, true)
   }),
   own: route('biller', none, (c, u) => own(c.db, u)),
   start: route('any', none, (c) => ({
