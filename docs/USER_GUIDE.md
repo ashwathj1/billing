@@ -63,9 +63,9 @@ Discounts and service charges default to zero. Admin can set percentages under B
 
 **Admin.** Follow [Connect the dining room](SETUP.md#connect-the-dining-room). The menu starts empty. Once the owner supplies a batch, use **Products** to manage approved dishes. Mark each dish **Active** and **Available on guest and waiter menus** to publish. Clear availability for a sold-out dish. Both screens update automatically. Clear **Active** to remove it from counter sales too.
 
-**Guest.** Scan **Guest menu** on the hotel network. The page shows only available dishes and their prices. No sign-in is needed.
+**Guest.** Scan the QR displayed at your table on the hotel network. The page shows only available dishes and their prices. No sign-in is needed.
 
-**Waiter.** Scan **Waiter access**, type your name and choose a table. Search or scroll, tap **Add**, adjust quantities and tap **Review order**. Check the table and send to the cashier. Wait for the order number. If confirmation is missing, use **Retry order** on the same screen. If you closed the page, check with the cashier before sending again.
+**Waiter.** Scan **Waiter access** once per sharing session. At the table, scan its fixed QR using the same browser, check its displayed label and enter your name. Search or scroll, tap **Add**, adjust quantities and tap **Review order**. Check the table and send to the cashier. Wait for the order number. If confirmation is missing, use **Retry order** on the same screen. If you closed the page, check with the cashier before sending again.
 
 **Cashier.** Sign in as a biller. Open **Waiter orders** in the header. Check the table, waiter, quantities and notes, then press **Print KOT**. If the ticket fails, check the kitchen queue and paper before **Retry print**. Acknowledged orders appear in **Sent today**.
 

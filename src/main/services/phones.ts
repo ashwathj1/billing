@@ -4,7 +4,7 @@ import { createServer, ServerResponse, Server, IncomingMessage } from 'node:http
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DB } from '../db'
-import { menu, submit, tables } from './dining'
+import { menu, submit } from './dining'
 import { en as t } from '../../shared/en'
 
 function addresses() {
@@ -110,8 +110,18 @@ export class Phones {
     const json = (value: unknown) =>
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(value))
     const staff = headers.authorization === 'Bearer ' + this.token
+    const match = /^\/t\/([a-f0-9-]{36})(?:\/(menu|orders))?$/.exec(url ?? '')
+    const table =
+      match &&
+      (this.context.db
+        .prepare(
+          `SELECT t.id,t.label FROM dining_tables t
+      JOIN settings s ON s.value=CAST(t.id AS TEXT) WHERE s.key=? AND t.active=1`,
+        )
+        .get('table-qr-' + match[1]) as { id: number; label: string } | undefined)
+    if (match && !table) return res.writeHead(404).end(t.tableUnavailable)
     if (method === 'GET') {
-      if (url === '/' || url === '/waiter')
+      if (url === '/' || url === '/waiter' || (match && !match[2]))
         return res
           .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
           .end(
@@ -126,10 +136,7 @@ export class Phones {
           .end(file)
       }
       if (url === '/menu') return json(menu(this.context.db))
-      if (url === '/tables')
-        return staff
-          ? json(tables(this.context.db).filter((x) => x.active))
-          : res.writeHead(403).end()
+      if (match?.[2] === 'menu') return json({ ...menu(this.context.db), table, staff })
       if (url === '/events') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream' })
         res.write('data: refresh\n\n')
@@ -138,12 +145,14 @@ export class Phones {
         return
       }
     }
-    if (method === 'POST' && url === '/orders') {
+    if (method === 'POST' && match?.[2] === 'orders' && table) {
       if (!staff || headers['content-type'] !== 'application/json') return res.writeHead(403).end()
       const v = await body(req)
       if (!this.token || headers.authorization !== 'Bearer ' + this.token)
         return res.writeHead(403).end()
-      const id = submit(this.context.db, v)
+      if (!v || typeof v !== 'object' || !('tableId' in v) || v.tableId !== table.id)
+        return res.writeHead(400).end()
+      const id = submit(this.context.db, { ...v, tableId: table.id })
       this.notify()
       return json({ id })
     }

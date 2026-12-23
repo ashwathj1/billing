@@ -1,4 +1,7 @@
 export const en = {
+  scanTable: 'Scan the fixed QR at the table using this browser to take an order.',
+  tableUnavailable: 'This table is unavailable.',
+  saveTableQr: 'Save table QR',
   dining: 'Dining room',
   diningHint: 'Connect phones, share the menu and set up tables.',
   kitchenPrinter: 'Kitchen printer for KOTs',

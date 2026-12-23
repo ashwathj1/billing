@@ -8,7 +8,7 @@ The register starts with an empty dining menu. Only owner-supplied batches belon
   Guest phone       Waiter phone
   read-only         table, selection, review
        |                  |
-       |   menu updates   |   POST /orders
+       |   menu updates   |   POST /t/<key>/orders
        +--------+---------+
                 |
    Electron main process on the register
@@ -50,9 +50,9 @@ Timestamps use ISO local time in Asia/Kolkata. A new order has no ticket. An att
 
 ## Device protocol
 
-1. The public QR opens `/`. The private QR opens `/waiter` with a random session key in the URL fragment. The phone moves the key to session storage, clears the fragment and sends the key as a bearer token on staff requests. The waiter name is a display label. Staff share access for the current session.
-2. Both screens connect to `GET /events`. The register sends a refresh signal on connection, reconnection, product edits, shop updates and table changes. The phone fetches `GET /menu` for current published dishes. Only staff can fetch `GET /tables`. A disconnected screen hides the stale menu.
-3. Staff submit a request UUID, waiter name, table ID and product ID/quantity pairs to `POST /orders`. The main process validates the table, quantities and current availability and snapshots the lines in one transaction. The server chooses prices. Retrying the same UUID returns the existing order ID.
+1. Each fixed table QR opens `/t/<key>`. The register stores the random key and its table ID in SQLite settings. The private QR opens `/waiter` with a random session key in the URL fragment. The phone moves the key to local storage for the same browser, clears the fragment and sends the key as a bearer token on staff requests. The waiter name is a display label. Staff share access for the current session.
+2. Both screens connect to `GET /events`. The register sends a refresh signal on connection, reconnection, product edits, shop updates and table changes. The phone fetches `GET /t/<key>/menu` for the assigned table and currently published dishes. A disconnected screen hides the stale menu.
+3. Staff submit a request UUID, waiter name, table ID and product ID/quantity pairs to `POST /t/<key>/orders`. The main process resolves the active table from the scanned key, verifies the submitted table matches, checks quantities and current availability and snapshots the lines in one transaction. The server chooses prices. Retrying the same UUID returns the existing order ID.
 4. After commit, the main process signals the signed-in cashier through Electron IPC. The inbox refreshes from SQLite. Orders received during a lock or admin session appear when a cashier signs in.
 5. Only a cashier may send a ticket. The register records the ticket before printing and accepts one successful send per order. Check paper and the printer queue before retrying an uncertain job.
 

@@ -6,12 +6,13 @@ import { money } from '../shared/money'
 import { en as t } from '../shared/en'
 import './phone.css'
 
-const staff = location.pathname === '/waiter'
-if (staff && location.hash) {
-  sessionStorage.setItem('staff', location.hash.slice(1))
+const pairing = location.pathname === '/waiter'
+const tablePath = location.pathname.startsWith('/t/') ? location.pathname : ''
+if (pairing && location.hash) {
+  localStorage.setItem('staff', location.hash.slice(1))
   history.replaceState(null, '', location.pathname)
 }
-const authorization = 'Bearer ' + sessionStorage.getItem('staff')
+const authorization = 'Bearer ' + localStorage.getItem('staff')
 
 // crypto.randomUUID requires HTTPS on phones. getRandomValues also works on a private LAN.
 function requestId() {
@@ -26,7 +27,8 @@ function requestId() {
 
 function useMenu() {
   const [menu, setMenu] = useState<Menu>()
-  const [tables, setTables] = useState<DiningTable[]>([])
+  const [table, setTable] = useState<DiningTable>()
+  const [staff, setStaff] = useState(false)
   const [status, setStatus] = useState(t.loading)
   useEffect(() => {
     let version = 0
@@ -36,21 +38,16 @@ function useMenu() {
       const current = ++version
       clearTimeout(retry)
       try {
-        const response = await fetch('/menu')
-        if (!response.ok) throw Error()
-        const data: Menu = await response.json()
-        let rows: DiningTable[] = []
-        if (staff) {
-          const res = await fetch('/tables', { headers: { authorization } })
-          if (res.status === 403) {
-            if (current === version) setStatus(t.scanAgain)
-            return
-          }
-          if (!res.ok) throw Error()
-          rows = await res.json()
+        const response = await fetch(tablePath + '/menu', { headers: { authorization } })
+        if (response.status === 404) {
+          if (current === version) setStatus(t.tableUnavailable)
+          return
         }
+        if (!response.ok) throw Error()
+        const data: Menu & { table?: DiningTable; staff?: boolean } = await response.json()
         if (current !== version) return
-        setTables(rows)
+        setTable(data.table)
+        setStaff(!!data.staff)
         setMenu(data)
         setStatus('')
       } catch {
@@ -71,13 +68,13 @@ function useMenu() {
       stream.close()
     }
   }, [])
-  return { menu, tables, status }
+  return { menu, table, staff, status }
 }
 
 function Phone() {
-  const { menu, tables, status } = useMenu()
+  const { menu, table: current, staff, status } = useMenu()
   const [name, rename] = useState('')
-  const [table, choose] = useState(0)
+  const table = current?.id ?? 0
   const [cart, set] = useState<Record<number, number>>({})
   const [query, search] = useState('')
   const [review, show] = useState(false)
@@ -87,7 +84,6 @@ function Phone() {
   const pending = useRef<Submission>()
   const dishes = menu?.dishes ?? []
   const selected = dishes.filter((d) => cart[d.id])
-  const current = tables.find((x) => x.id === table)
   const stale =
     Object.values(cart).filter(Boolean).length !== selected.length || (!!table && !current)
   const visible = review
@@ -95,7 +91,6 @@ function Phone() {
     : dishes.filter((d) => d.name.toLowerCase().includes(query.trim().toLowerCase()))
   const locked = busy || !!pending.current
   function reset() {
-    choose(0)
     search('')
     set({})
     show(false)
@@ -113,7 +108,7 @@ function Phone() {
       lines: selected.map((d) => ({ id: d.id, qty: cart[d.id] })),
     }
     try {
-      const res = await fetch('/orders', {
+      const res = await fetch(tablePath + '/orders', {
         method: 'POST',
         headers: { authorization, 'Content-Type': 'application/json' },
         body: JSON.stringify(pending.current),
@@ -143,8 +138,15 @@ function Phone() {
           {!status && <span>● {t.connected}</span>}
         </div>
         <h1>{menu?.name}</h1>
+        {current && (
+          <strong>
+            {t.table} {current.label}
+          </strong>
+        )}
       </header>
-      {status ? (
+      {pairing ? (
+        <p>{t.scanTable}</p>
+      ) : status ? (
         <p role="status">{status}</p>
       ) : (
         <>
@@ -160,20 +162,8 @@ function Phone() {
                 {t.waiterName}
                 <input maxLength={30} value={name} onChange={(e) => rename(e.target.value)} />
               </label>
-              <label>
-                {t.table}
-                <select value={current?.id ?? 0} onChange={(e) => choose(Number(e.target.value))}>
-                  <option value="0">{t.chooseTable}</option>
-                  {tables.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
             </fieldset>
           )}
-          {staff && !tables.length && <p>{t.noTables}</p>}
           {!review && !!dishes.length && (
             <div className="search">
               <Search size={19} />

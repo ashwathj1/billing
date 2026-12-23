@@ -48,7 +48,7 @@ const none = z.undefined()
 export const routes = {
   diningSetup: route('admin', none, (c) => ({
     ...c.phones!.info(),
-    tables: dining.tables(c.db),
+    tables: dining.tableLinks(c.db),
   })),
   sharing: route('admin', z.string().max(15), async (c, _, host) => {
     if (host) await c.phones!.start(host)

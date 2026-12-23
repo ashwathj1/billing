@@ -16,6 +16,7 @@ export function Dining() {
   const [data, reload] = useLoad(() => call('diningSetup'))
   const [staff, showStaff] = useState(false)
   const [label, setLabel] = useState('')
+  const [selected, selectTable] = useState(0)
   const [host, setHost] = useState('')
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
@@ -32,6 +33,9 @@ export function Dining() {
     }
   }
   if (!data) return null
+  const active = data.tables.filter((x) => x.active)
+  const table = active.find((x) => x.id === selected) ?? active[0]
+  const tableUrl = data.url + (table?.path ?? '')
   const local = data.url.startsWith('http://127.')
   return (
     <section className="stack">
@@ -56,12 +60,49 @@ export function Dining() {
                   {t.staffQr}
                 </button>
               </div>
-              <Code
-                key={String(staff)}
-                url={staff ? data.waiter : data.url}
-                label={staff ? t.staffQr : t.guestQr}
-              />
-              {!staff && <b className="text-center">{data.url}</b>}
+              {!staff && active.length > 0 && (
+                <label>
+                  {t.table}
+                  <select value={table.id} onChange={(e) => selectTable(Number(e.target.value))}>
+                    {active.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {(staff || table) && (
+                <Code url={staff ? data.waiter : tableUrl} label={staff ? t.staffQr : t.guestQr} />
+              )}
+              {!staff &&
+                (table ? (
+                  <button
+                    onClick={async () => {
+                      const canvas = document.createElement('canvas')
+                      await QRCode.toCanvas(canvas, tableUrl, { width: 640, margin: 4 })
+                      const sheet = document.createElement('canvas')
+                      sheet.width = 640
+                      sheet.height = 720
+                      const ctx = sheet.getContext('2d')!
+                      ctx.fillStyle = 'white'
+                      ctx.fillRect(0, 0, 640, 720)
+                      ctx.drawImage(canvas, 0, 0)
+                      ctx.fillStyle = 'black'
+                      ctx.font = 'bold 38px sans-serif'
+                      ctx.textAlign = 'center'
+                      ctx.fillText(t.table + ' ' + table.label, 320, 685, 610)
+                      const a = document.createElement('a')
+                      a.href = sheet.toDataURL()
+                      a.download = 'Table-' + table.label + '.png'
+                      a.click()
+                    }}
+                  >
+                    {t.saveTableQr}
+                  </button>
+                ) : (
+                  <p>{t.noTables}</p>
+                ))}
               <p className={staff ? 'notice warning' : 'text-center'}>
                 {staff ? t.staffHintQr : t.guestHint}
               </p>

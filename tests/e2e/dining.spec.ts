@@ -27,9 +27,20 @@ test('live menu, waiter submission and cashier ticket on a disposable register',
     await p.getByRole('button', { name: 'Start sharing' }).click()
     await p.locator('canvas').waitFor()
     await p.screenshot({ path: info.outputPath('setup.png') })
-    const { url, waiter } = await p.evaluate(() => window.stall.call('diningSetup'))
-    expect((await fetch(url + '/orders', { method: 'POST' })).status).toBe(403)
-    expect((await fetch(url + '/tables')).status).toBe(403)
+    const original = await p.evaluate(async () => {
+      const call = window.stall.call
+      const first = (await call('diningSetup')).tables[0]
+      await call('saveTable', {label:'A2',active:true})
+      await call('sharing','')
+      await call('sharing','127.0.0.1')
+      return first.path
+    })
+    const { url, waiter, tables } = await p.evaluate(() => window.stall.call('diningSetup'))
+    expect(tables[0].path).toBe(original)
+    expect(tables[1].path).not.toBe(original)
+    const tableUrl = url + tables[0].path
+    expect((await fetch(tableUrl + '/orders', { method: 'POST' })).status).toBe(403)
+    expect((await fetch(url + '/tables')).status).toBe(404)
     expect((await fetch(url + '/inbox')).status).toBe(404)
     expect(
       (await fetch(url + '/menu', { headers: { origin: 'http://foreign.invalid' } })).status,
@@ -53,8 +64,10 @@ test('live menu, waiter submission and cashier ticket on a disposable register',
       }, link)
       return next
     }
-    const guest = await phone(url)
+    const guest = await phone(tableUrl)
     const staff = await phone(waiter)
+    await staff.goto(tableUrl)
+    await expect(staff.getByText('Table No A1')).toBeVisible()
     for (const page of [guest, staff]) {
       await expect(page.getByText('No dishes available right now.')).toBeVisible()
       expect(await page.evaluate(() => !!window.stall)).toBe(false)
@@ -92,7 +105,24 @@ test('live menu, waiter submission and cashier ticket on a disposable register',
     await p.reload()
     await p.getByRole('button', { name: 'Waiter orders · 0' }).click()
     await staff.getByLabel('Waiter name').fill('Server')
-    await staff.getByLabel('Table No').selectOption({ label: 'A1' })
+    await expect(staff.getByRole('combobox')).toHaveCount(0)
+    expect(
+      (
+        await fetch(tableUrl + '/orders', {
+          method: 'POST',
+          headers: {
+            authorization: 'Bearer ' + waiter.split('#')[1],
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            tableId: 2,
+            waiter: 'Server',
+            requestId: crypto.randomUUID(),
+            lines: [{ id: product, qty: 1 }],
+          }),
+        })
+      ).status,
+    ).toBe(400)
     await staff.getByRole('button', { name: 'Add Test fixture' }).click()
     await staff.getByRole('button', { name: /Review order/ }).click()
     await staff.getByRole('button', { name: 'Send to cashier' }).click()

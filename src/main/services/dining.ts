@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { DB, log, settings } from '../db'
 import { now, today, User } from '../../shared/model'
 import { DiningOrder, DiningTable, Menu, submission } from '../../shared/dining'
@@ -26,6 +27,20 @@ export function tables(db: DB) {
     .all() as DiningTable[]
 }
 
+// Store the permanent table link in the register so printed codes survive restarts and backups.
+export function tableLinks(db: DB) {
+  return db.transaction(() =>
+    tables(db).map((table) => {
+      const value = String(table.id)
+      const lookup = db.prepare("SELECT key FROM settings WHERE key GLOB 'table-qr-*' AND value=?")
+      const existing = lookup.get(value) as { key: string } | undefined
+      const key = existing?.key ?? 'table-qr-' + randomUUID()
+      if (!existing) db.prepare('INSERT INTO settings(key,value) VALUES(?,?)').run(key, value)
+      return { ...table, path: '/t/' + key.slice(9) }
+    }),
+  )()
+}
+
 export function saveTable(db: DB, user: User, label: string, active: boolean) {
   db.transaction(() => {
     const old = db.prepare('SELECT * FROM dining_tables WHERE label=?').get(label)
@@ -44,8 +59,9 @@ export function submit(db: DB, input: unknown) {
   return db
     .transaction(() => {
       const prior = db
-        .prepare('SELECT id FROM dining_orders WHERE request_id=?')
-        .get(v.requestId) as { id: number } | undefined
+        .prepare('SELECT id,table_id FROM dining_orders WHERE request_id=?')
+        .get(v.requestId) as { id: number; table_id: number } | undefined
+      if (prior && prior.table_id !== v.tableId) throw Error(t.staleOrder)
       if (prior) return prior.id
       if (!db.prepare('SELECT id FROM dining_tables WHERE id=? AND active=1').get(v.tableId))
         throw Error(t.unavailable)
