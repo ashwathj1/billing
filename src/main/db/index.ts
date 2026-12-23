@@ -1,3 +1,4 @@
+import { dining } from './migrations/004'
 import { en as labels } from '../../shared/en'
 import { salesEntry } from './migrations/003'
 import Database from 'better-sqlite3'
@@ -10,12 +11,16 @@ export function open(file: string) {
   db.pragma('foreign_keys = ON')
   db.pragma('journal_mode = WAL')
   db.pragma('synchronous = FULL')
-  const version = db.pragma('user_version', { simple: true })
-  if (!version) db.transaction(() => db.exec(schema))()
-  else if (version !== 1 && version !== 2 && version !== 3) throw Error(labels.unsupported)
-  if (!version || version === 1) db.transaction(() => db.exec(printJobs))()
-  if (version !== 3) db.transaction(() => db.exec(salesEntry))()
+  migrate(db)
   return db
+}
+export function migrate(db: DB) {
+  const migrations = [schema, printJobs, salesEntry, dining]
+  const version = Number(db.pragma('user_version', { simple: true }))
+  if (version < 0 || version > migrations.length) throw Error(labels.unsupported)
+  db.transaction(() => {
+    for (const sql of migrations.slice(version)) db.exec(sql)
+  })()
 }
 export function setting(db: DB, key: string) {
   return (

@@ -1,3 +1,6 @@
+import type { Phones } from '../services/phones'
+import * as dining from '../services/dining'
+import { tableLabel } from '../../shared/dining'
 import { en as labels } from '../../shared/en'
 import { backup, restore } from '../services/backup'
 import { expire, Session } from '../services/session'
@@ -19,6 +22,7 @@ import { authenticate, credentials, password, setup, setupSchema, start } from '
 export type Context = printing.PrintContext &
   Session & {
     choose?: (folder: boolean) => Promise<string | undefined>
+    phones?: Phones
     seeding?: boolean
     saveRegister?: typeof import('../export').saveRegister
   }
@@ -42,6 +46,20 @@ function route<S extends z.ZodTypeAny, R>(
 }
 const none = z.undefined()
 export const routes = {
+  diningSetup: route('admin', none, (c) => ({
+    ...c.phones!.info(),
+    tables: dining.tables(c.db),
+  })),
+  sharing: route('admin', z.string().max(15), async (c, _, host) => {
+    if (host) await c.phones!.start(host)
+    else c.phones!.stop()
+  }),
+  saveTable: route('admin', z.object({ label: tableLabel, active: z.boolean() }), (c,u,v) => {
+    dining.saveTable(c.db,u,v.label,v.active)
+    c.phones?.refresh()
+  }),
+  inbox: route('biller', none, (c) => dining.inbox(c.db)),
+  sendTicket: route('biller', id, (c,u,v) => dining.sendTicket(c,u,v)),
   touch: route('biller', none, (c) => {
     c.lastActive = Date.now()
   }),
@@ -51,6 +69,7 @@ export const routes = {
     const file = await c.choose!(false)
     if (!file) return
     if (c.user !== u) throw Error(labels.denied)
+    c.phones?.stop()
     return restore(c, file)
   }),
   seed: route('admin', samplePins, (c, u, v) => {
@@ -116,12 +135,19 @@ export const routes = {
     delete c.user
   }),
   settings: route('admin', none, (c) => settings(c.db)),
-  saveSettings: route('admin', shop, (c, u, v) => catalog.saveSettings(c.db, u, v)),
+  saveSettings: route('admin', shop, (c, u, v) => {
+    catalog.saveSettings(c.db, u, v)
+    c.phones?.refresh()
+  }),
   staff: route('admin', none, (c) => catalog.staff(c.db)),
   saveStaff: route('admin', catalog.staffSchema, (c, u, v) => catalog.saveStaff(c.db, u, v)),
   removeStaff: route('admin', id, (c, u, v) => catalog.removeStaff(c.db, u, v)),
   products: route('either', none, (c, u) => catalog.products(c.db, u)),
-  saveProduct: route('admin', product, (c, u, v) => catalog.saveProduct(c.db, u, v)),
+  saveProduct: route('admin', product, (c, u, v) => {
+    const id = catalog.saveProduct(c.db, u, v)
+    c.phones?.refresh()
+    return id
+  }),
 }
 type Routes = typeof routes
 export type Call = <K extends keyof Routes>(

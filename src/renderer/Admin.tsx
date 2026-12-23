@@ -52,7 +52,7 @@ export function Billers() {
               <td>{v.bills}</td>
               <td className="text-right">
                 <button onClick={() => set(v)}>{t.edit}</button>{' '}
-                {!v.bills && (
+                {!v.bills && !v.issuedTicket && (
                   <button
                     onClick={async () => {
                       if (confirm(t.removeUser))
@@ -158,7 +158,7 @@ export function Products() {
                   {money(v.price_paise)} / {v.unit}
                 </td>
                 <td>{v.gst_percent}%</td>
-                <td>{v.active ? t.active : t.inactive}</td>
+                <td>{v.active ? (v.available ? t.listed : t.hiddenDish) : t.inactive}</td>
                 <td>
                   <button onClick={() => set(v)}>{t.edit}</button>
                 </td>
@@ -166,6 +166,7 @@ export function Products() {
             ))}
         </tbody>
       </table>
+      {list?.length === 0 && <p className="notice">{t.noDishes}</p>}
       {edit && (
         <Modal title={edit.id ? t.edit : t.newItem} close={() => set(undefined)}>
           <Form
@@ -181,6 +182,7 @@ export function Products() {
                 hsn: v.hsn,
                 kitchen_note: v.note,
                 exempt: v.exempt ? 1 : 0,
+                available: v.available ? 1 : 0,
                 quick_tap: v.quick ? 1 : 0,
                 active: v.active ? 1 : 0,
               })
@@ -222,6 +224,10 @@ export function Products() {
                 <input type="checkbox" name="exempt" defaultChecked={!!edit.exempt} />
                 {t.exempt}
               </label>
+              <label>
+                <input name="available" type="checkbox" defaultChecked={!!edit.available} />
+                {t.available}
+              </label>
               <Active v={edit.active} />
             </div>
             <p>{t.verify}</p>
@@ -242,6 +248,7 @@ function readSettings(v: Record<string, string>): Shop {
     footer: v.footer,
     width: v.width === '58' ? 58 : 80,
     printer: v.printer,
+    kitchenPrinter: v.kitchenPrinter,
     raw: !!v.raw,
     discount: v.discount || '0',
     serviceCharge: v.serviceCharge || '0',
@@ -320,6 +327,15 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
               <select name="printer" defaultValue={s.printer}>
                 <option value="">{t.defaultPrinter}</option>
                 {[...new Set([s.printer, ...(printers ?? [])])].filter(Boolean).map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t.kitchenPrinter}
+              <select name="kitchenPrinter" defaultValue={s.kitchenPrinter}>
+                <option value="">{t.samePrinter}</option>
+                {[...new Set([s.kitchenPrinter, ...(printers ?? [])])].filter(Boolean).map((k) => (
                   <option key={k}>{k}</option>
                 ))}
               </select>

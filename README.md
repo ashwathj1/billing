@@ -1,6 +1,8 @@
-﻿# Sweet Stall Billing
+# Hotel restaurant POS
 
-A standalone Windows desktop app for a sweet and snack shop. Billing, products, billers, reports, backups and thermal receipts are managed in one app. Shop data stays on this computer; daily use does not need Node.js or the internet.
+Phase 1 adds local phone ordering, a live cashier inbox, kitchen tickets and a read-only QR menu to the existing Windows register. The menu starts empty. See the [architecture and schema](docs/HOTEL_POS.md), [setup](docs/SETUP.md#connect-the-dining-room) and [staff guide](docs/USER_GUIDE.md#dining-room-service).
+
+Run `npm install` and `npm run dev` for this source version. Existing packaged releases predate these changes.
 
 ## Open or install
 

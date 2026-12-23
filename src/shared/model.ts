@@ -11,6 +11,7 @@ export const shop = z.object({
   footer: z.string().max(250).default(labels.thanks),
   raw: z.boolean().default(false),
   width: z.union([z.literal(58), z.literal(80)]).default(58),
+  kitchenPrinter: z.string().max(300).optional(),
   printer: z.string().max(300).default(''),
   discount: z
     .string()
@@ -32,7 +33,7 @@ export function now(ms = Date.now()) {
 export function today() {
   return now().slice(0, 10)
 }
-export const categories = ['Sweets', 'Snacks', 'Drinks', 'Other'] as const
+export const categories = ['Main dishes', 'Meals', 'Beverages'] as const
 export const units = ['kg', '100g', 'piece', 'plate'] as const
 export const product = z.object({
   code: z
@@ -50,8 +51,9 @@ export const product = z.object({
   hsn: z.string().trim().min(1).max(16),
   kitchen_note: z.string().max(160),
   exempt: z.union([z.literal(0), z.literal(1)]).optional(),
+  available: z.union([z.literal(0), z.literal(1)]).optional(),
   quick_tap: z.union([z.literal(0), z.literal(1)]),
   active: z.union([z.literal(0), z.literal(1)]),
 })
 export type Product = z.infer<typeof product> & { id: number }
-export type Staff = { id: number; name: string; active: number; bills: number }
+export type Staff = { id: number; name: string; active: number; bills: number; issuedTicket: number }

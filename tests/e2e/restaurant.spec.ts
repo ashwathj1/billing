@@ -29,15 +29,15 @@ test('restaurant keyboard sale, code lookup, KOT and bill search', async ({}, in
       const id = (await call('staff'))[0].id
       if ((await call('products')).length) throw Error('Expected empty catalog')
       for (const [code, name, rate] of [
-        ['G0004', 'IDLY', 13],
-        ['G0005', 'VADAI', 15],
-        ['G0006', 'PONGAL', 50],
-        ['G0101', 'EXTRA SWEET', 60],
+        ['G0004', 'Fixture 7', 13],
+        ['G0005', 'Fixture 8', 15],
+        ['G0006', 'Fixture 9', 50],
+        ['G0101', 'Fixture 10', 60],
       ] as const)
         await call('saveProduct', {
           code,
           name,
-          category: 'Other',
+          category: 'Main dishes',
           unit: 'piece',
           gst_percent: '0',
           price_paise: rate * 100,

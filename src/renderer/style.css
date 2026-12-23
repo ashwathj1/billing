@@ -549,18 +549,6 @@ dialog .row {
   height: 18px;
   width: 18px;
 }
-.Sweets {
-  background: #f6eddf;
-  color: #9b702f;
-}
-.Snacks {
-  background: #f9e8dc;
-  color: #ab6339;
-}
-.Drinks {
-  background: #e4f0ed;
-  color: #3c8070;
-}
 .basket {
   padding: 20px;
   display: flex;

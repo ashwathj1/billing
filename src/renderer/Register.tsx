@@ -248,6 +248,7 @@ export function Register({
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (document.querySelector('dialog[open]')) return
       if (e.key === 'F5' || e.key === 'F12') e.preventDefault()
       if (history || receipt || busy || e.repeat) return
       const actions: Record<string, () => void> = {

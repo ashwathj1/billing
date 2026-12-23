@@ -1,3 +1,4 @@
+import { Phones } from './services/phones'
 import { saveRegister } from './export'
 import { printer } from './printer'
 import { daily } from './services/backup'
@@ -67,6 +68,9 @@ else
         sandbox: true,
         preload: join(__dirname, 'preload.cjs'),
       },
+    })
+    c.phones = new Phones(c, join(__dirname, 'phone'), () => {
+      if (c.user?.role === 'biller' && !win.isDestroyed()) win.webContents.send('incoming')
     })
     c.printer = printer(win)
     if (!protectedBuild && process.env.STALL_TEST_DIR)
@@ -141,6 +145,7 @@ else
     win.on('closed', () => {
       clearInterval(timer)
       clearInterval(backupTimer)
+      c.phones?.stop()
       c.db.close()
     })
     app.on('second-instance', () => win.focus())

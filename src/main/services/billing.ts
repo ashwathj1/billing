@@ -1,3 +1,4 @@
+import { hotelOnly } from './catalog'
 import { en as labels } from '../../shared/en'
 import { z } from 'zod'
 import { DB, settings } from '../db'
@@ -7,7 +8,7 @@ import { line, totals } from './gst'
 export function quote(db: DB, cart: Cart, old?: Bill) {
   if (new Set(cart.map((i) => i.id)).size !== cart.length) throw Error(labels.duplicateProduct)
   const inclusive = old ? !!old.inclusive : settings(db).inclusive
-  const lookup = db.prepare('SELECT * FROM products WHERE active=1 AND id=?')
+  const lookup = db.prepare('SELECT * FROM products WHERE active=1 AND id=? AND ' + hotelOnly)
   const config = settings(db)
   const rates = {
     discount: old ? (old.adjustments?.discount ?? '0') : (config.discount ?? '0'),

@@ -35,8 +35,8 @@ test('failed printing survives restart and all six receipt layouts render at the
         active: true,
       })
       const product = await window.stall.call('saveProduct', {
-        name: 'Fresh ghee mysore pak with almonds and cashews',
-        category: 'Sweets',
+        name: 'Test fixture with a long name for print wrapping',
+        category: 'Main dishes',
         unit: 'kg',
         price_paise: 48000,
         gst_percent: '5',

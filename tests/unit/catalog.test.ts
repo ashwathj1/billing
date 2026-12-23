@@ -11,6 +11,8 @@ it('denies all admin handlers directly', () => {
         'logout',
         'create',
         'own',
+        'inbox',
+        'sendTicket',
         'quote',
         'retry',
         'touch',

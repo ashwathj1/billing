@@ -1,5 +1,7 @@
-﻿import { Dashboard, Monthly } from './Reports'
+import { Dining, Inbox } from './Dining'
+import { Dashboard, Monthly } from './Reports'
 import {
+  QrCode,
   LayoutDashboard,
   CalendarDays,
   ReceiptText,
@@ -18,6 +20,7 @@ import { User } from '../shared/model'
 import { call, Logo } from './ui'
 import { Billers, Products, Settings } from './Admin'
 const pages = {
+  dining: [QrCode, Dining],
   dashboard: [LayoutDashboard, Dashboard],
   monthly: [CalendarDays, Monthly],
   bills: [ReceiptText, Bills],
@@ -61,10 +64,14 @@ export function Shell({ user, shop, refresh }: { user: User; shop: string; refre
           <Logo name={shop} />
         </div>
         <div className="session-controls">
-          <span className="offline-badge">
-            <span />
-            {t.offline}
-          </span>
+          {!admin ? (
+            <Inbox />
+          ) : (
+            <span className="offline-badge">
+              <span />
+              {t.offline}
+            </span>
+          )}
           <div className="user-label">
             <b>{user.name}</b>
             <small>
@@ -92,7 +99,7 @@ export function Shell({ user, shop, refresh }: { user: User; shop: string; refre
             {(
               [
                 ['overview', ['dashboard', 'bills', 'monthly']],
-                ['manage', ['products', 'staff']],
+                ['manage', ['dining', 'products', 'staff']],
                 ['administration', ['settings', 'activity']],
               ] as const
             ).map(([title, links]) => (

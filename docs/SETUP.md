@@ -63,3 +63,15 @@ The delivery places `Setup.exe` and `Register.zip` directly in `W:\billing-softw
 ## Pending print jobs
 
 A failed print does not lose the bill. Use Retry print on the saved receipt, or Bills waiting to print on the register. Admins see the queue on Bills. The queue survives restarting the app and resumes with the first copy not yet acknowledged. After a timeout or power loss, check the physical output and Windows queue before retrying because acknowledgement may have been interrupted. Backup restoration clears old pending print jobs; use admin Reprint if a restored bill needs printing.
+
+## Connect the dining room
+
+1. Back up an existing register before upgrading. Launch the Phase 1 build and complete admin setup. In **Billers**, create a cashier account if needed.
+2. Under **Shop settings → Receipt printer**, select the receipt printer, paper width and **Kitchen printer for KOTs**. Save. Leaving the kitchen choice at its default sends KOTs to the receipt printer.
+3. Under **Dining room**, enter each table label and press **Add table**. The menu can stay empty. No sample dishes are required.
+4. Choose the register's private IPv4 address for the hotel network and press **Start sharing**. The preview address 127.0.0.1 works only on this computer. The desktop must stay open and awake. Phones must be able to reach TCP port 47820 on that address.
+5. Use only a trusted, managed network. The local connection uses unencrypted HTTP. Keep access limited to the venue and never forward the port to the internet. For untrusted guest networks, arrange encrypted, isolated access before deployment.
+6. Share **Guest menu** for viewing. Show **Waiter access** privately to staff. Anyone with the staff QR can submit orders. Sign out of Admin and sign in as a biller to use the cashier inbox.
+7. **Stop sharing**, closing the register or starting a backup restore invalidates staff access. Restart sharing and rescan the staff QR for a new session. The guest QR stays valid if the address stays the same. Reserve that address on the router for printed codes.
+
+If a phone cannot connect, check the selected address, Wi-Fi client isolation and private network firewall rules. If the register changes networks, stop sharing and choose its new address.

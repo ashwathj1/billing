@@ -1,0 +1,118 @@
+import { DB, log, settings } from '../db'
+import { now, today, User } from '../../shared/model'
+import { DiningOrder, DiningTable, Menu, submission } from '../../shared/dining'
+import { en as t } from '../../shared/en'
+import { hotelOnly } from './catalog'
+import { PrintContext } from './printing'
+import { ticketCopy } from '../../print/templates/ticket'
+
+const available = 'active=1 AND available=1 AND ' + hotelOnly
+
+export function menu(db: DB): Menu {
+  return {
+    name: settings(db).name,
+    dishes: db
+      .prepare(
+        `SELECT id,name,category,price_paise,unit FROM products
+      WHERE ${available} ORDER BY category,name`,
+      )
+      .all() as Menu['dishes'],
+  }
+}
+
+export function tables(db: DB) {
+  return db
+    .prepare('SELECT * FROM dining_tables ORDER BY length(label),label')
+    .all() as DiningTable[]
+}
+
+export function saveTable(db: DB, user: User, label: string, active: boolean) {
+  db.transaction(() => {
+    const old = db.prepare('SELECT * FROM dining_tables WHERE label=?').get(label)
+    const row = db
+      .prepare(
+        `INSERT INTO dining_tables(label,active) VALUES(?,?)
+      ON CONFLICT(label) DO UPDATE SET active=excluded.active RETURNING id`,
+      )
+      .get(label, +active) as { id: number }
+    log(db, user, 'TABLE', 'table', row.id, old, { label, active })
+  })()
+}
+
+export function submit(db: DB, input: unknown) {
+  const v = submission.parse(input)
+  return db
+    .transaction(() => {
+      const prior = db
+        .prepare('SELECT id FROM dining_orders WHERE request_id=?')
+        .get(v.requestId) as { id: number } | undefined
+      if (prior) return prior.id
+      if (!db.prepare('SELECT id FROM dining_tables WHERE id=? AND active=1').get(v.tableId))
+        throw Error(t.unavailable)
+      const order = Number(
+        db
+          .prepare(
+            `INSERT INTO dining_orders(request_id,table_id,waiter,created_at)
+      VALUES(?,?,?,?)`,
+          )
+          .run(v.requestId, v.tableId, v.waiter, now()).lastInsertRowid,
+      )
+      const insert =
+        db.prepare(`INSERT INTO dining_lines(order_id,product_id,name,unit,qty,price_paise,kitchen_note)
+      SELECT ?,id,name,unit,?,price_paise,kitchen_note FROM products WHERE id=? AND ${available}`)
+      for (const line of v.lines) {
+        if (!insert.run(order, line.qty, line.id).changes) throw Error(t.unavailable)
+      }
+      return order
+    })
+    .immediate()
+}
+
+const selectOrders = `SELECT o.id,t.label,o.waiter,o.created_at,k.id ticket,k.sent_at
+  FROM dining_orders o JOIN dining_tables t ON o.table_id=t.id
+  LEFT JOIN kitchen_tickets k ON k.order_id=o.id`
+
+function withLines(db: DB, row: Omit<DiningOrder, 'lines'>): DiningOrder {
+  const lines = db
+    .prepare('SELECT name,qty,unit,kitchen_note FROM dining_lines WHERE order_id=? ORDER BY rowid')
+    .all(row.id) as DiningOrder['lines']
+  return { ...row, lines }
+}
+export function inbox(db: DB) {
+  const rows = db
+    .prepare(selectOrders + ' WHERE k.sent_at IS NULL OR k.sent_at>=? ORDER BY o.id')
+    .all(today()) as Omit<DiningOrder, 'lines'>[]
+  return rows.map((row) => withLines(db, row))
+}
+
+export async function sendTicket(c: PrintContext, user: User, id: number) {
+  if (c.printing) throw Error(t.busyPrinter)
+  const { db } = c
+  const order = db.transaction(() => {
+    db.prepare(
+      `INSERT INTO kitchen_tickets(order_id,cashier_id,created_at)
+      SELECT id,?,? FROM dining_orders WHERE id=? ON CONFLICT(order_id) DO NOTHING`,
+    ).run(user.id, now(), id)
+    const row = db.prepare(selectOrders + ' WHERE o.id=? AND k.sent_at IS NULL').get(id) as
+      | Omit<DiningOrder, 'lines'>
+      | undefined
+    if (!row) throw Error(t.noJob)
+    log(db, user, 'KOT_ATTEMPT', 'order', id, undefined, { ticket: row.ticket })
+    return withLines(db, row)
+  })()
+  const shop = settings(db)
+  c.printing = true
+  try {
+    if (!c.printer) throw Error(t.noPrinter)
+    await c.printer.send(ticketCopy(order, shop.width), {
+      ...shop,
+      printer: shop.kitchenPrinter || shop.printer,
+    })
+    db.transaction(() => {
+      db.prepare('UPDATE kitchen_tickets SET sent_at=? WHERE order_id=?').run(now(), id)
+      log(db, user, 'KOT_SENT', 'order', id, undefined, { ticket: order.ticket })
+    })()
+  } finally {
+    c.printing = false
+  }
+}

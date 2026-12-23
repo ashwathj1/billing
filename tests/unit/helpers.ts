@@ -11,8 +11,8 @@ export function admin(file = ':memory:') {
   return c
 }
 export const item = {
-  name: 'Laddu',
-  category: 'Sweets',
+  name: 'Fixture 0',
+  category: 'Main dishes',
   unit: 'piece',
   price_paise: 5000,
   gst_percent: '5',

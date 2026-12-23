@@ -7,6 +7,11 @@ const call: Call = async (method, ...args) => {
 }
 contextBridge.exposeInMainWorld('stall', {
   call,
+  onIncoming: (callback: () => void) => {
+    const handler = () => callback()
+    ipcRenderer.on('incoming', handler)
+    return () => { ipcRenderer.removeListener('incoming', handler) }
+  },
   onLock: (callback: () => void) => {
     ipcRenderer.on('locked', () => callback())
   },

@@ -12,3 +12,12 @@ await build({
   outdir: 'out',
   outExtension: { '.js': '.cjs' },
 })
+await build({
+  entryPoints: { phone: 'src/mobile/phone.tsx' },
+  bundle: true,
+  minify: true,
+  platform: 'browser',
+  jsx: 'automatic',
+  target: 'es2020',
+  outdir: 'out/phone',
+})

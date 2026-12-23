@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { it, expect, vi } from 'vitest'
-import { admin, register, options } from './helpers'
+import { admin, register, options, item } from './helpers'
 import { routes } from '../../src/main/ipc'
 import { daily, restore } from '../../src/main/services/backup'
 import { settings } from '../../src/main/db'
@@ -26,7 +26,8 @@ it('seeds once, rotates daily backups, rejects invalid files and round trips the
   try {
     c.seeding = true
     routes.seed(c, ['1234', '4567'])
-    expect(routes.products(c, undefined)).toHaveLength(15)
+    expect(routes.products(c, undefined)).toHaveLength(0)
+    routes.saveProduct(c, item)
     const id = routes.staff(c, undefined)[0].id
     routes.saveSettings(c, { ...settings(c.db), folder })
     routes.logout(c, undefined)
@@ -76,6 +77,8 @@ it('does not reuse numbers after rolling back to an earlier backup', async () =>
   try {
     c.seeding = true
     routes.seed(c, ['1234', '4567'])
+    expect(routes.products(c, undefined)).toHaveLength(0)
+    routes.saveProduct(c, item)
     routes.saveSettings(c, { ...settings(c.db), folder })
     const file = routes.backup(c, undefined)
     const input = { items: [{ id: 1, qty: '1' }], payment: 'UPI' as const }

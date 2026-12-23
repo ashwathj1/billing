@@ -1,0 +1,38 @@
+import { z } from 'zod'
+import { id, Product } from './model'
+
+export const tableLabel = z
+  .string()
+  .trim()
+  .min(1)
+  .max(10)
+  .regex(/^[\p{L}\p{N} -]+$/u)
+export const submission = z
+  .object({
+    requestId: z.string().uuid(),
+    tableId: id,
+    waiter: z
+      .string()
+      .trim()
+      .min(1)
+      .max(30)
+      .regex(/^[^\p{Cc}]+$/u),
+    lines: z
+      .array(z.object({ id, qty: z.number().int().min(1).max(999) }).strict())
+      .min(1)
+      .max(100),
+  })
+  .strict()
+export type Submission = z.infer<typeof submission>
+export type DiningTable = { id: number; label: string; active: number }
+export type Dish = Pick<Product, 'id' | 'name' | 'category' | 'unit' | 'price_paise'>
+export type Menu = { name: string; dishes: Dish[] }
+export type DiningOrder = {
+  id: number
+  label: string
+  waiter: string
+  created_at: string
+  ticket: number | null
+  sent_at: string | null
+  lines: { name: string; qty: number; unit: string; kitchen_note: string }[]
+}

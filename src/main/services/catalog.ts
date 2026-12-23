@@ -1,7 +1,7 @@
 import { en as labels } from '../../shared/en'
 import { z } from 'zod'
 import { DB, log, set, settings } from '../db'
-import { now, id, name, product, Product, User, Shop, Staff } from '../../shared/model'
+import { categories, now, id, name, product, Product, User, Shop, Staff } from '../../shared/model'
 import { hash, pin } from './auth'
 export const staffSchema = z.object({
   id: id.optional(),
@@ -12,7 +12,7 @@ export const staffSchema = z.object({
 export function staff(db: DB) {
   return db
     .prepare(
-      "SELECT id,name,active,(SELECT count(*) FROM bills WHERE biller_id=users.id) AS bills FROM users WHERE role='biller' ORDER BY name",
+      "SELECT id,name,active,(SELECT count(*) FROM bills WHERE biller_id=users.id) AS bills,EXISTS(SELECT 1 FROM kitchen_tickets WHERE cashier_id=users.id) AS issuedTicket FROM users WHERE role='biller' ORDER BY name",
     )
     .all() as Staff[]
 }
@@ -53,16 +53,19 @@ export function saveStaff(db: DB, u: User, v: z.infer<typeof staffSchema>) {
 export function removeStaff(db: DB, u: User, key: number) {
   db.transaction(() => {
     const old = staff(db).find((x) => x.id === key)
-    if (!old || old.bills) throw Error(labels.retainStaff)
+    if (!old || old.bills || old.issuedTicket) throw Error(labels.retainStaff)
     db.prepare("DELETE FROM users WHERE id=? AND role='biller'").run(key)
     log(db, u, 'DELETE_BILLER', 'user', key, old)
   })()
 }
+export const hotelOnly = `category IN (${categories.map((c) => "'" + c + "'").join(',')})`
 export function products(db: DB, u: User) {
   return db
     .prepare(
-      'SELECT * FROM products ' +
-        (u.role === 'admin' ? '' : 'WHERE active=1 ') +
+      'SELECT * FROM products WHERE ' +
+        hotelOnly +
+        ' ' +
+        (u.role === 'admin' ? '' : 'AND active=1 ') +
         'ORDER BY quick_tap DESC,name',
     )
     .all() as Product[]
@@ -101,9 +104,10 @@ export function saveProduct(db: DB, u: User, v: z.infer<typeof product>) {
     if (v.code && exists.get(code, key)) throw Error(labels.codeTaken)
     let suffix = 0
     while (exists.get(code, key)) code = 'P' + key + '-' + ++suffix
-    db.prepare('UPDATE products SET code=?,exempt=? WHERE id=?').run(
+    db.prepare('UPDATE products SET code=?,exempt=?,available=? WHERE id=?').run(
       code,
       v.exempt ?? (old as Product | undefined)?.exempt ?? 0,
+      v.available ?? (old as Product | undefined)?.available ?? 0,
       key,
     )
     log(db, u, 'SAVE_PRODUCT', 'product', key, old, v)

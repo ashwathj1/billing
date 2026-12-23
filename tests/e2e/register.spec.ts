@@ -50,26 +50,26 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
     await expect(p.getByRole('dialog')).toHaveCount(0)
     await button('Products').click()
     await button('Add product').click()
-    await fill('Name', 'Laddu')
+    await fill('Name', 'Fixture 0')
     await fill('Price (₹)', '400')
     await fill('GST %', '5')
     await fill('HSN code', '2106')
     await button('Save changes').click()
-    await expect(p.getByText('Laddu')).toBeVisible()
+    await expect(p.getByText('Fixture 0')).toBeVisible()
     await p.evaluate(async () => {
       for (const [name, category, price] of [
-        ['Jalebi', 'Sweets', 36000],
-        ['Mysore pak', 'Sweets', 48000],
-        ['Murukku', 'Snacks', 28000],
-        ['Samosa', 'Snacks', 1500],
-        ['Tea', 'Drinks', 1200],
-        ['Badam milk', 'Drinks', 4000],
+        ['Fixture 1', 'Main dishes', 36000],
+        ['Fixture 2', 'Main dishes', 48000],
+        ['Fixture 3', 'Meals', 28000],
+        ['Fixture 4', 'Meals', 1500],
+        ['Fixture 5', 'Beverages', 1200],
+        ['Fixture 6', 'Beverages', 4000],
       ] as const)
         await window.stall.call('saveProduct', {
           name,
           category,
           price_paise: price,
-          unit: category === 'Sweets' ? 'kg' : 'piece',
+          unit: category === 'Main dishes' ? 'kg' : 'piece',
           gst_percent: '5',
           hsn: '2106',
           kitchen_note: '',
@@ -92,7 +92,7 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
         ),
       ),
     ).toBe(true)
-    await p.getByRole('button', { name: /Laddu/ }).click()
+    await p.getByRole('button', { name: /Fixture 0/ }).click()
     await fill('Quantity', '0.250')
     await expect(p.getByRole('button', { name: /Generate Bill/ })).toBeEnabled()
     await p.screenshot({ path: testInfo.outputPath('billing.png') })

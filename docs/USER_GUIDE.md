@@ -1,4 +1,4 @@
-# Sweet Stall Billing
+# Hotel restaurant POS
 
 For first use, follow the [portable setup and activation guide](SETUP.md). Afterwards, open **Sweet Stall Billing.exe** in the application folder. Keep the app and its Data folder together.
 
@@ -25,9 +25,9 @@ The register locks after the configured idle period. Sign back in with the same 
 
 ### People and products
 
-- Open **Billers** and choose **Add biller**. Assign a name and a four- to six-digit PIN. To reset a PIN, edit the biller. Clear **Active** to disable access. Only billers without bills can be deleted.
+- Open **Billers** and choose **Add biller**. Assign a name and a four- to six-digit PIN. To reset a PIN, edit the biller. Clear **Active** to disable access. Only billers without bills or KOTs can be deleted.
 - In **Products**, enter the name, category, selling unit, rupee price, GST percentage and HSN. Add a kitchen note and enable **Quick tap** for frequent items. Clear **Active** to retire a product.
-- Confirm GST rates and HSN codes with your accountant. Demonstration values are examples. Existing bills retain the original rates and tax.
+- Confirm GST rates and HSN codes with your accountant. Existing bills retain the original rates and tax.
 
 ### Correct a sale
 
@@ -58,3 +58,15 @@ New shops start with editable Mangadu contact details. For an existing shop, Adm
 Choose Restaurant or Parcel and enter location, table, steward, number of persons and optional kitchen order ticket (KOT). Enter a code such as G0004 and press Enter, type the quantity, then press Enter for the next item. F7 removes the selected row. F5 starts a new sale. F3, F9 and F12 each save and print the current sale. F6 and F8 open today's bills for search. F10 signs out. Admin can also search by the new G reference. The original SS identifier remains on audit records. G numbers start from this register's issued count, without importing the old machine's history.
 
 Discounts and service charges default to zero. Admin can set percentages under Billing preferences. A diamond marks products excluded from discount. The service charge applies after discounts. Line amounts include these adjustments and GST. The restaurant receipts retain tax and settlement details. A physical printer is required to verify paper feed and cutting.
+
+## Dining room service
+
+**Admin.** Follow [Connect the dining room](SETUP.md#connect-the-dining-room). The menu starts empty. Once the owner supplies a batch, use **Products** to manage approved dishes. Mark each dish **Active** and **Available on guest and waiter menus** to publish. Clear availability for a sold-out dish. Both screens update automatically. Clear **Active** to remove it from counter sales too.
+
+**Guest.** Scan **Guest menu** on the hotel network. The page shows only available dishes and their prices. No sign-in is needed.
+
+**Waiter.** Scan **Waiter access**, type your name and choose a table. Search or scroll, tap **Add**, adjust quantities and tap **Review order**. Check the table and send to the cashier. Wait for the order number. If confirmation is missing, use **Retry order** on the same screen. If you closed the page, check with the cashier before sending again.
+
+**Cashier.** Sign in as a biller. Open **Waiter orders** in the header. Check the table, waiter, quantities and notes, then press **Print KOT**. If the ticket fails, check the kitchen queue and paper before **Retry print**. Acknowledged orders appear in **Sent today**.
+
+Phase 1 ends at kitchen dispatch. Customer settlement stays in the existing sales screen and requires separate entry. The usual bill still includes a kitchen copy. Keep that copy at the counter for an order already sent to the kitchen.

@@ -3,7 +3,11 @@ import type { Call } from '../main/ipc'
 import { en as t } from '../shared/en'
 declare global {
   interface Window {
-    stall: { call: Call; onLock: (callback: () => void) => void }
+    stall: {
+      call: Call
+      onIncoming: (callback: () => void) => () => void
+      onLock: (callback: () => void) => void
+    }
   }
 }
 export const call = window.stall.call
@@ -23,18 +27,8 @@ export function Logo({ name = t.restaurantName }: { name?: string }) {
     <div className="flex gap-3 items-center">
       <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden>
         <rect width="48" height="48" rx="12" fill="#17665a" />
-        <g fill="#f2cf83" stroke="#17665a" strokeWidth="2">
-          <circle cx="24" cy="16" r="8" />
-          <circle cx="16" cy="28" r="8" />
-          <circle cx="32" cy="28" r="8" />
-        </g>
-        <path d="M8 34h32l-6 6H14z" fill="white" />
-        <path
-          d="M20 15l3-3m-11 15 3-3m13 3 3-3"
-          stroke="#fff0ae"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
+        <path d="M10 30a14 14 0 0 1 28 0z" fill="#f2cf83" />
+        <path d="M8 34h32M21 12h6m-3 0v4" stroke="white" strokeWidth="3" strokeLinecap="round" />
       </svg>
       <strong className="text-xl">
         {name}

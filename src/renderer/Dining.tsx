@@ -1,0 +1,240 @@
+import { useEffect, useRef, useState } from 'react'
+import { Bell, ChefHat, Plus, Printer, Wifi, WifiOff } from 'lucide-react'
+import QRCode from 'qrcode'
+import { en as t } from '../shared/en'
+import { call, useLoad, message, Modal } from './ui'
+
+function Code({ url, label }: { url: string; label: string }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    if (ref.current) void QRCode.toCanvas(ref.current, url, { width: 230, margin: 4 })
+  }, [url])
+  return <canvas ref={ref} aria-label={label} className="mx-auto" />
+}
+
+export function Dining() {
+  const [data, reload] = useLoad(() => call('diningSetup'))
+  const [staff, showStaff] = useState(false)
+  const [label, setLabel] = useState('')
+  const [host, setHost] = useState('')
+  const [busy, wait] = useState(false)
+  const [error, fail] = useState('')
+  async function change(action: () => Promise<void>) {
+    wait(true)
+    fail('')
+    try {
+      await action()
+      reload()
+    } catch (e) {
+      fail(message(e))
+    } finally {
+      wait(false)
+    }
+  }
+  if (!data) return null
+  const local = data.url.startsWith('http://127.')
+  return (
+    <section className="stack">
+      <div>
+        <h1>{t.dining}</h1>
+        <p className="page-hint">{t.diningHint}</p>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="grid grid-cols-2 gap-5 items-start">
+        <section className="card stack">
+          <h2 className="flex items-center gap-2">
+            {data.url ? <Wifi /> : <WifiOff />}
+            {data.url ? (local ? t.localPreview : t.sharingOn) : t.sharingOff}
+          </h2>
+          {data.url ? (
+            <>
+              <div className="tabs">
+                <button aria-pressed={!staff} onClick={() => showStaff(false)}>
+                  {t.guestQr}
+                </button>
+                <button aria-pressed={staff} onClick={() => showStaff(true)}>
+                  {t.staffQr}
+                </button>
+              </div>
+              <Code
+                key={String(staff)}
+                url={staff ? data.waiter : data.url}
+                label={staff ? t.staffQr : t.guestQr}
+              />
+              {!staff && <b className="text-center">{data.url}</b>}
+              <p className={staff ? 'notice warning' : 'text-center'}>
+                {staff ? t.staffHintQr : t.guestHint}
+              </p>
+              <button disabled={busy} onClick={() => change(() => call('sharing', ''))}>
+                {t.stopSharing}
+              </button>
+            </>
+          ) : (
+            <>
+              <label>
+                {t.network}
+                <select value={host || data.addresses[0]} onChange={(e) => setHost(e.target.value)}>
+                  {data.addresses.map((a) => (
+                    <option key={a} value={a}>
+                      {a === '127.0.0.1' ? t.previewOnly : a}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="notice warning">{t.networkHint}</p>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() =>
+                  change(async () => {
+                    await call('sharing', host || data.addresses[0])
+                    showStaff(false)
+                  })
+                }
+              >
+                {t.startSharing}
+              </button>
+            </>
+          )}
+        </section>
+        <section className="card stack">
+          <h2>{t.tableList}</h2>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void change(async () => {
+                await call('saveTable', { label, active: true })
+                setLabel('')
+              })
+            }}
+          >
+            <input
+              className="mt-0"
+              required
+              maxLength={10}
+              placeholder={t.table}
+              aria-label={t.table}
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+            />
+            <button className="primary shrink-0" disabled={busy}>
+              <Plus />
+              {t.addTable}
+            </button>
+          </form>
+          {!data.tables.length && <p>{t.empty}</p>}
+          {data.tables.map((x) => (
+            <div className="row" key={x.id}>
+              <b>
+                {t.table} {x.label}
+              </b>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  change(() => call('saveTable', { label: x.label, active: !x.active }))
+                }
+              >
+                {x.active ? t.hide : t.show}
+              </button>
+            </div>
+          ))}
+        </section>
+      </div>
+    </section>
+  )
+}
+
+export function Inbox() {
+  const [list, reload] = useLoad(() => call('inbox'))
+  const [open, show] = useState(false)
+  const [sent, tab] = useState(false)
+  const [error, fail] = useState('')
+  const [printing, print] = useState(0)
+  useEffect(() => window.stall.onIncoming(reload), [reload])
+  const pending = list?.filter((x) => !x.sent_at) ?? []
+  const done = list?.filter((x) => x.sent_at).reverse() ?? []
+  const rows = sent ? done : pending
+  async function send(id: number) {
+    print(id)
+    fail('')
+    try {
+      await call('sendTicket', id)
+    } catch (e) {
+      fail(message(e))
+    } finally {
+      print(0)
+      reload()
+    }
+  }
+  return (
+    <>
+      <button
+        className={pending.length ? 'primary' : ''}
+        onClick={() => {
+          tab(false)
+          show(true)
+        }}
+      >
+        <Bell />
+        {t.incoming} · {pending.length}
+      </button>
+      {open && (
+        <Modal title={t.incoming} close={() => show(false)}>
+          <div className="stack">
+            <div className="tabs">
+              <button onClick={() => tab(false)} aria-pressed={!sent}>
+                {t.waiting} · {pending.length}
+              </button>
+              <button onClick={() => tab(true)} aria-pressed={sent}>
+                {t.sent} · {done.length}
+              </button>
+            </div>
+            {error && (
+              <p role="alert">
+                {error} {t.retryHint}
+              </p>
+            )}
+            {!rows.length && <p className="notice">{sent ? t.noTickets : t.noOrders}</p>}
+            {rows.map((o) => (
+              <article key={o.id} className="card stack">
+                <div className="row">
+                  <h2>
+                    {t.table} {o.label}
+                  </h2>
+                  <b>
+                    {t.orderNumber}
+                    {o.id}
+                  </b>
+                </div>
+                <p>
+                  {o.waiter} · {o.created_at.slice(0, 16).replace('T', ' ')}{' '}
+                  {o.ticket && ' · ' + t.ticket + ' #' + o.ticket}
+                </p>
+                {o.lines.map((l, i) => (
+                  <div key={i}>
+                    <b>
+                      {l.qty} × {l.name} ({l.unit})
+                    </b>
+                    {l.kitchen_note && <p>{l.kitchen_note}</p>}
+                  </div>
+                ))}
+                {o.sent_at ? (
+                  <b className="flex gap-2 text-wine">
+                    <ChefHat />
+                    {t.printed} · {o.sent_at.slice(11, 16)}
+                  </b>
+                ) : (
+                  <button disabled={!!printing} className="primary" onClick={() => send(o.id)}>
+                    <Printer />
+                    {printing === o.id ? t.printing : o.ticket ? t.retry : t.sendKitchen}
+                  </button>
+                )}
+              </article>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
