@@ -28,7 +28,11 @@ export function Billers() {
           {t.newUser}
         </button>
       </div>
-      {notice && <p className="notice success" role="status">{notice}</p>}
+      {notice && (
+        <p className="notice success" role="status">
+          {notice}
+        </p>
+      )}
       <table>
         <thead>
           <tr>
@@ -78,7 +82,10 @@ export function Billers() {
               if ((!edit.id || v.pin) && !/^[0-9]{4,6}$/.test(v.pin)) throw Error(t.billerPinError)
               try {
                 await call('saveStaff', {
-                  name, pin: v.pin || undefined, active: !!v.active, id: edit.id,
+                  name,
+                  pin: v.pin || undefined,
+                  active: !!v.active,
+                  id: edit.id,
                 })
               } catch (e) {
                 if (message(e) === t.duplicateName) throw Error(t.billerNameTaken)
@@ -89,7 +96,13 @@ export function Billers() {
               reload()
             }}
           >
-            <Field label={t.user} name="name" autoFocus autoComplete="off" defaultValue={edit.name} />
+            <Field
+              label={t.user}
+              name="name"
+              autoFocus
+              autoComplete="off"
+              defaultValue={edit.name}
+            />
             <Field
               label={edit.id ? t.reset : t.pin}
               type="password"
@@ -126,7 +139,7 @@ export function Products() {
       <table>
         <thead>
           <tr>
-            {[t.user, t.category, t.rate, t.gst, t.status, ''].map((x) => (
+            {[t.code, t.user, t.category, t.rate, t.gst, t.status, ''].map((x) => (
               <th key={x}>{x}</th>
             ))}
           </tr>
@@ -136,6 +149,7 @@ export function Products() {
             ?.filter((v) => v.name.toLowerCase().includes(q.toLowerCase()))
             .map((v) => (
               <tr key={v.id}>
+                <td>{v.code}</td>
                 <td>
                   {v.name} {v.quick_tap ? '★' : ''}
                 </td>
@@ -157,6 +171,7 @@ export function Products() {
           <Form
             save={async (v) => {
               await call('saveProduct', {
+                code: v.code.trim() || undefined,
                 id: edit.id,
                 name: v.name,
                 category: v.category as Product['category'],
@@ -165,6 +180,7 @@ export function Products() {
                 price_paise: paise(v.price),
                 hsn: v.hsn,
                 kitchen_note: v.note,
+                exempt: v.exempt ? 1 : 0,
                 quick_tap: v.quick ? 1 : 0,
                 active: v.active ? 1 : 0,
               })
@@ -174,6 +190,7 @@ export function Products() {
           >
             <Field label={t.user} name="name" required defaultValue={edit.name} />
             <div className="fields">
+              <Field name="code" label={t.code} defaultValue={edit.code} maxLength={16} />
               <Choice
                 name="category"
                 label={t.category}
@@ -201,6 +218,10 @@ export function Products() {
                 <input name="quick" type="checkbox" defaultChecked={!!edit.quick_tap} />
                 {t.quick}
               </label>
+              <label>
+                <input type="checkbox" name="exempt" defaultChecked={!!edit.exempt} />
+                {t.exempt}
+              </label>
               <Active v={edit.active} />
             </div>
             <p>{t.verify}</p>
@@ -222,6 +243,8 @@ function readSettings(v: Record<string, string>): Shop {
     width: v.width === '58' ? 58 : 80,
     printer: v.printer,
     raw: !!v.raw,
+    discount: v.discount || '0',
+    serviceCharge: v.serviceCharge || '0',
     inclusive: !!v.inclusive,
     idle: Number(v.idle),
     folder: v.folder,
@@ -255,6 +278,24 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
             <Store />
             {t.shopDetails}
           </h2>
+          {s.name !== t.restaurantName && (
+            <button
+              type="button"
+              onClick={(e) => {
+                const form = e.currentTarget.form!
+                for (const [key, value] of Object.entries({
+                  name: t.restaurantName,
+                  address: t.restaurantAddress,
+                  phone: t.restaurantPhone,
+                })) {
+                  const field = form.elements.namedItem(key) as HTMLInputElement
+                  field.value = value
+                }
+              }}
+            >
+              {t.loadShop}
+            </button>
+          )}
           <div className="fields">
             {(['name', 'address', 'phone', 'gstin', 'fssai', 'footer'] as const).map((k) => (
               <Field
@@ -329,6 +370,18 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
             {t.billingSettings}
           </h2>
           <div className="fields">
+            <Field
+              name="discount"
+              label={t.discount}
+              defaultValue={s.discount ?? '0'}
+              inputMode="decimal"
+            />
+            <Field
+              name="serviceCharge"
+              label={t.serviceCharge}
+              defaultValue={s.serviceCharge ?? '0'}
+              inputMode="decimal"
+            />
             <Field
               name="idle"
               label={t.idle}

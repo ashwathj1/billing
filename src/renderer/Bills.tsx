@@ -202,6 +202,7 @@ export function Rows({ rows, reload }: { rows: RecordRow[]; reload: () => void }
             <tr key={b.id}>
               <td>
                 <button className="link whitespace-nowrap" onClick={() => set(b.id)}>
+                  {b.reference && <>{b.reference} / </>}
                   {b.bill_no}
                 </button>
               </td>

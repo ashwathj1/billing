@@ -32,3 +32,11 @@
 ## Receipt layout
 
 The customer receipt follows the supplied thermal bill photo. It centers the shop heading and contact details, shows the payment type, bill number, date, time and biller, then lists items under ITEM, QTY, PRICE and AMOUNT. Long names wrap above the numbers. The final total appears in bold between dashed lines. The GST breakdown, payment and change reflect the saved sale. The kitchen slip omits prices. See Receipt-58mm.pdf in the delivery folder for an example with sample data.
+
+## New Sri Balaji Bhavan sales entry
+
+New shops start with editable Mangadu contact details. For an existing shop, Admin can fill the restaurant details in Shop settings and save after checking the phone number and entering the correct GSTIN. Existing records stay in place. The product list starts empty. Enter your own codes, items and prices in Products.
+
+Choose Restaurant or Parcel and enter location, table, steward, number of persons and optional kitchen order ticket (KOT). Enter a code such as G0004 and press Enter, type the quantity, then press Enter for the next item. F7 removes the selected row. F5 starts a new sale. F3, F9 and F12 each save and print the current sale. F6 and F8 open today's bills for search. F10 signs out. Admin can also search by the new G reference. The original SS identifier remains on audit records. G numbers start from this register's issued count, without importing the old machine's history.
+
+Discounts and service charges default to zero. Admin can set percentages under Billing preferences. A diamond marks products excluded from discount. The service charge applies after discounts. Line amounts include these adjustments and GST. The restaurant receipts retain tax and settlement details. A physical printer is required to verify paper feed and cutting.

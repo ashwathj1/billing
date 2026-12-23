@@ -1,25 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react'
-import {
-  History,
-  Search,
-  Plus,
-  Minus,
-  Trash2,
-  Printer,
-  ReceiptText,
-  Star,
-  Candy,
-  Milk,
-  Popcorn,
-  Package,
-} from 'lucide-react'
-import { Product, categories } from '../shared/model'
+import { Search, Printer, Plus, Trash2, History, LogOut, Save } from 'lucide-react'
+import { today } from '../shared/model'
+import type { Order } from '../shared/bill'
 import { decimal, money, paise, scaled } from '../shared/money'
 import { Bill, Cart, payments, Quote } from '../shared/bill'
 import { en as t } from '../shared/en'
 import { call, useLoad, Modal, message, Field } from './ui'
 import { PrintQueue } from './PrintQueue'
-const icons = { Sweets: Candy, Drinks: Milk, Snacks: Popcorn, Other: Package }
 export function adjust(cart: Cart, id: number, step: number) {
   const item = cart.find((x) => x.id === id)
   if (!item) return [...cart, { id, qty: '1' }]
@@ -37,6 +24,18 @@ export function adjust(cart: Cart, id: number, step: number) {
 export function Breakdown({ q }: { q?: Quote }) {
   return (
     <div className="breakdown">
+      {q?.adjustments && (
+        <>
+          <div className="row">
+            <span>Disc. ({q.adjustments.discount}%)</span>
+            {money(-q.adjustments.discountPaise)}
+          </div>
+          <div className="row">
+            <span>Serv. chg ({q.adjustments.serviceCharge}%)</span>
+            {money(q.adjustments.servicePaise)}
+          </div>
+        </>
+      )}
       <div className="row">
         <span>{t.taxable}</span>
         {money(q?.subtotal_paise ?? 0)}
@@ -70,6 +69,12 @@ export function Details({ b }: { b: Bill }) {
       <p>
         {b.biller_name_snapshot} · #{b.biller_id} · {b.payment_mode} {b.void_reason}
       </p>
+      {b.order && (
+        <p>
+          {b.reference} / {b.order.mode} / {b.order.location} / Table {b.order.table} /{' '}
+          {b.order.persons} pax / {b.order.steward} {b.order.kot && ' / KOT ' + b.order.kot}
+        </p>
+      )}
       {b.items.map((i) => (
         <div className="row" key={i.product_id}>
           <b>{i.name}</b>
@@ -86,23 +91,44 @@ export function Details({ b }: { b: Bill }) {
   )
 }
 function Today({ close }: { close: () => void }) {
+  const [filter, search] = useState('')
+
   const [list] = useLoad(() => call('own'))
   return (
     <Modal title={t.today} close={close}>
+      <input
+        autoFocus
+        placeholder={t.billLookup}
+        value={filter}
+        onChange={(e) => search(e.target.value)}
+      />
       {list?.length
-        ? list.map((b) => (
-            <details key={b.id}>
-              <summary>
-                {b.bill_no} · {money(b.total_paise)} · {b.status}
-              </summary>
-              <Details b={b} />
-            </details>
-          ))
+        ? list
+            .filter((b) =>
+              (b.bill_no + ' ' + (b.reference || '')).toUpperCase().includes(filter.toUpperCase()),
+            )
+            .map((b) => (
+              <details key={b.id}>
+                <summary>
+                  {b.reference}
+                  {b.bill_no} · {money(b.total_paise)} · {b.status}
+                </summary>
+                <Details b={b} />
+              </details>
+            ))
         : t.empty}
     </Modal>
   )
 }
-const drafts = new Map<number, Cart>()
+const initial: Order = {
+  location: 'GROUND',
+  mode: 'Restaurant',
+  table: '1',
+  persons: 1,
+  steward: '',
+  kot: '',
+}
+const drafts = new Map<number, { cart: Cart; order: Order }>()
 export function Register({
   user,
   dirty,
@@ -110,10 +136,13 @@ export function Register({
   user: number
   dirty: React.MutableRefObject<boolean>
 }) {
+  const [order, update] = useState<Order>(() => drafts.get(user)?.order ?? initial)
+  const [reference, refreshRef] = useLoad(() => call('nextReference'))
+  const input = useRef<HTMLInputElement>(null)
+  const grid = useRef<HTMLDivElement>(null)
   const [products] = useLoad(() => call('products'))
   const [query, search] = useState(''),
-    [category, choose] = useState(''),
-    [cart, set] = useState<Cart>(() => drafts.get(user) ?? []),
+    [cart, set] = useState<Cart>(() => drafts.get(user)?.cart ?? []),
     [selected, select] = useState(0)
   const [quoted, quote] = useState<{ cart: Cart; q: Quote }>(),
     [error, fail] = useState(''),
@@ -127,10 +156,10 @@ export function Register({
   dirty.current = !!cart.length
   useEffect(
     () => () => {
-      if (dirty.current) drafts.set(user, cart)
+      if (dirty.current) drafts.set(user, { cart, order })
       else drafts.delete(user)
     },
-    [cart],
+    [cart, order],
   )
   useEffect(() => {
     let live = true
@@ -154,7 +183,7 @@ export function Register({
     pay('Cash')
     amount('')
     search('')
-    choose('')
+    update(initial)
     select(0)
     fail('')
   }
@@ -166,13 +195,14 @@ export function Register({
   }
   const change = cash - (q?.total_paise ?? 0)
   async function generate() {
-    if (lock.current || !q || change < 0 || !cart.length) return
+    if (lock.current || !valid || !q || change < 0 || !cart.length) return
     lock.current = true
     wait(true)
     try {
-      saved(await call('create', { items: cart, payment, received: cash }))
+      saved(await call('create', { items: cart, payment, received: cash, order }))
       drafts.delete(user)
       reset(true)
+      refreshRef()
     } catch (e) {
       fail(message(e))
     } finally {
@@ -180,208 +210,303 @@ export function Register({
       lock.current = false
     }
   }
+
+  useEffect(() => {
+    if (!history && !receipt) input.current?.focus()
+  }, [history, receipt])
+  const term = query.trim().toUpperCase()
+  const found = (products ?? []).filter(
+    (p) => p.name.toUpperCase().includes(term) || p.code?.includes(term),
+  )
+  function add(id: number) {
+    set((current) => adjust(current, id, 1))
+    select(id)
+    search('')
+    requestAnimationFrame(() => {
+      const el = grid.current?.querySelector<HTMLInputElement>('[data-item="' + id + '"]')
+      el?.focus()
+      el?.select()
+    })
+  }
+  function remove() {
+    set(cart.filter((i) => i.id !== selected))
+    select(0)
+    input.current?.focus()
+  }
+  const valid =
+    !!order.location.trim() &&
+    !!order.table.trim() &&
+    Number.isInteger(order.persons) &&
+    order.persons >= 1 &&
+    order.persons <= 999
+  const ready = !busy && !!q && change >= 0 && valid
+  function close() {
+    if (!dirty.current || confirm(t.discard)) {
+      dirty.current = false
+      void call('logout').then(() => location.reload())
+    }
+  }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (e.key === 'F5' || e.key === 'F12') e.preventDefault()
       if (history || receipt || busy || e.repeat) return
-      if (e.key === 'F9') {
-        e.preventDefault()
-        void generate()
+      const actions: Record<string, () => void> = {
+        F12: () => {
+          if (ready) void generate()
+        },
+        F9: () => {
+          if (ready) void generate()
+        },
+        F3: () => {
+          if (ready) void generate()
+        },
+        F2: () => reset(),
+        F5: () => reset(),
+        Escape: () => reset(),
+        F7: remove,
+        F8: () => show(true),
+        F6: () => show(true),
+        F10: close,
       }
-      if (['F2', 'Escape'].includes(e.key)) {
+      if (e.key === 'Delete' && !(e.target instanceof HTMLInputElement)) remove()
+      if (actions[e.key]) {
         e.preventDefault()
-        reset()
-      }
-      if (e.key === 'Delete' && selected && !(e.target instanceof HTMLInputElement)) {
-        set(cart.filter((i) => i.id !== selected))
-        select(0)
+        actions[e.key]()
       }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  const found = products?.filter(
-    (p) =>
-      (!category || (category === 'quick' ? p.quick_tap : p.category === category)) &&
-      p.name.toLowerCase().includes(query.trim().toLowerCase()),
-  )
+  const units = new Set(cart.map((i) => products?.find((p) => p.id === i.id)?.unit))
+  const quantity =
+    q && units.size === 1 ? q.items.reduce((sum, i) => sum + scaled(i.qty, 3), 0) / 1000 : null
   return (
-    <main className="register">
-      <section className="catalog stack">
-        <div className="row">
-          <div>
-            <h1>{t.register}</h1>
-            <p className="page-hint">{t.catalogHint}</p>
-          </div>
-          <button disabled={busy} onClick={() => show(true)}>
-            <History />
-            {t.today}
-          </button>
+    <main className="sales">
+      <fieldset disabled={busy} className="sales-body">
+        <div className="sale-title">
+          <h1>{t.salesEntry}</h1>
+          <span>
+            {t.number} <b>{reference}</b>
+          </span>
+          <time>{today().split('-').reverse().join('.')}</time>
         </div>
-        <label className="relative">
-          <Search className="absolute left-4 top-5 text-stone-500" />
+        <div className="order-fields">
+          <Field
+            label={t.location}
+            maxLength={20}
+            value={order.location}
+            onChange={(e) => update({ ...order, location: e.target.value })}
+          />
+          <label>
+            {t.service}
+            <select
+              value={order.mode}
+              onChange={(e) => update({ ...order, mode: e.target.value as Order['mode'] })}
+            >
+              <option>Restaurant</option>
+              <option>Parcel</option>
+            </select>
+          </label>
+          <Field
+            label={t.table}
+            maxLength={10}
+            value={order.table}
+            onChange={(e) => update({ ...order, table: e.target.value })}
+          />
+          <Field
+            label={t.steward}
+            maxLength={30}
+            placeholder={order.mode === 'Parcel' ? 'Parcel' : t.biller}
+            value={order.steward}
+            onChange={(e) => update({ ...order, steward: e.target.value })}
+          />
+          <Field
+            label={t.persons}
+            type="number"
+            min={1}
+            max={999}
+            value={order.persons || ''}
+            onChange={(e) => update({ ...order, persons: Number(e.target.value) })}
+          />
+          <Field
+            label={t.kot}
+            maxLength={20}
+            value={order.kot}
+            onChange={(e) => update({ ...order, kot: e.target.value })}
+          />
+        </div>
+        <div className="entry-search">
+          <Search size={18} />
           <input
-            className="pl-12 py-4"
+            ref={input}
+            autoFocus
             aria-label={t.search}
-            placeholder={t.search}
+            placeholder={t.lookup}
             value={query}
             onChange={(e) => search(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && query) {
+                e.stopPropagation()
+                search('')
+              }
+              if (e.key === 'Enter') {
+                const match =
+                  found.find((p) => p.code === term || p.name.toUpperCase() === term) ??
+                  (found.length === 1 ? found[0] : null)
+                if (match) add(match.id)
+              }
+            }}
           />
-        </label>
-        <div className="filters">
-          {['', 'quick', ...categories].map((k) => (
-            <button key={k} aria-pressed={k === category} onClick={() => choose(k)}>
-              {k === 'quick' ? (
-                <>
-                  <Star />
-                  {t.quick}
-                </>
-              ) : (
-                k || t.all
-              )}
-            </button>
-          ))}
+          <div className="quick-items">
+            {found.map((p) => (
+              <button key={p.id} onClick={() => add(p.id)}>
+                <small>{p.code}</small>
+                {p.name}
+              </button>
+            ))}
+            {products && !found.length && <p>{products.length ? t.noMatch : t.noProducts}</p>}
+          </div>
         </div>
         <PrintQueue revision={receipt?.bill.id} />
-        <div className="tiles">
-          {found?.map((p) => {
-            const Icon = icons[p.category]
-            return (
-              <button
-                key={p.id}
-                disabled={busy}
-                onClick={() => {
-                  set((current) => adjust(current, p.id, 1))
-                  select(p.id)
-                }}
-              >
-                <div className="row w-full">
-                  <span className={'symbol ' + p.category}>
-                    <Icon />
-                  </span>
-                  {!!p.quick_tap && <Star size={16} color="#af651d" fill="#ffc357" />}
-                </div>
-                <strong>{p.name}</strong>
-                <div>
-                  {money(p.price_paise)} <small>/ {p.unit}</small>
-                </div>
-              </button>
-            )
-          })}
+        <div className="sale-grid" ref={grid}>
+          <table>
+            <thead>
+              <tr>
+                {['#', t.code, t.description, 'Qty', t.price, 'Tax %', t.amount, ''].map((k) => (
+                  <th key={k}>{k}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {cart.map((i, n) => {
+                const p = products?.find((x) => x.id === i.id)
+                return (
+                  <tr key={i.id} aria-selected={selected === i.id} onClick={() => select(i.id)}>
+                    <td>{n + 1}</td>
+                    <td>{p?.code}</td>
+                    <td>
+                      {p?.exempt === 1 && (
+                        <span title={t.exempt} className="exempt">
+                          &#9670;{' '}
+                        </span>
+                      )}
+                      {p?.name ?? t.unavailable} <small>{p?.unit}</small>
+                    </td>
+                    <td>
+                      <input
+                        data-item={i.id}
+                        aria-label={t.qty}
+                        inputMode="decimal"
+                        value={i.qty}
+                        onFocus={() => select(i.id)}
+                        onChange={(e) =>
+                          set(cart.map((x) => (x === i ? { ...i, qty: e.target.value } : x)))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') input.current?.focus()
+                        }}
+                      />
+                    </td>
+                    <td>{p && decimal(p.price_paise)}</td>
+                    <td>{p?.gst_percent}</td>
+                    <td>{q ? decimal(q.items[n].line_total_paise) : '...'}</td>
+                    <td>
+                      <button
+                        aria-label={t.remove}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          set(cart.filter((x) => x !== i))
+                          select(0)
+                        }}
+                      >
+                        <Trash2 />
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          {!cart.length && <p className="empty-sale">{t.emptyCart}</p>}
         </div>
-        {!found?.length && (
-          <div className="empty-state">
-            <Package size={32} />
-            <p>{products?.length ? t.noMatch : t.noProducts}</p>
-          </div>
-        )}
-        <p className="keyboard-hints">{t.shortcuts}</p>
-      </section>
-      <fieldset className="basket" disabled={busy}>
-        <div className="row">
-          <h2>
-            {t.current} ({cart.length})
-          </h2>
-          <button className="link" onClick={() => reset()} disabled={busy}>
-            <Plus />
-            {t.newBill} · F2
-          </button>
-        </div>
-        <div className="lines">
-          {!cart.length && (
-            <div className="placeholder">
-              <ReceiptText size={44} />
-              {t.emptyCart}
-            </div>
-          )}
-          {cart.map((i, n) => {
-            const p = products?.find((p) => p.id === i.id)
-            if (!p)
-              return products ? (
-                <button key={i.id} onClick={() => set(cart.filter((x) => x.id !== i.id))}>
-                  {t.unavailable} · {t.remove}
+        {(!valid || error) && <p role="alert">{!valid ? t.invalid : error}</p>}
+        <div className="settle">
+          <section>
+            <small>
+              {quantity === null ? cart.length + ' items' : 'Qty ' + quantity + ' ' + [...units][0]}
+            </small>
+            <h2>{t.net}</h2>
+            <strong>{money(q?.total_paise ?? 0)}</strong>
+          </section>
+          <section>
+            <div className="tabs">
+              {payments.map((k) => (
+                <button
+                  key={k}
+                  aria-pressed={k === payment}
+                  onClick={() => {
+                    pay(k)
+                    amount('')
+                  }}
+                >
+                  {k}
                 </button>
-              ) : null
-            return (
-              <div
-                key={i.id}
-                onClick={() => select(i.id)}
-                className={'line ' + (selected === i.id ? 'selected' : '')}
-              >
-                <div className="row">
-                  <b>{p.name}</b>
-                  <b>{q ? money(q.items[n]?.line_total_paise ?? 0) : '…'}</b>
-                </div>
-                <div className="row">
-                  <small>
-                    {money(p.price_paise)} / {p.unit}
-                  </small>
-                  <div className="flex gap-1">
-                    <button aria-label="−" onClick={() => set(adjust(cart, i.id, -1))}>
-                      <Minus />
-                    </button>
-                    <input
-                      aria-label={t.qty}
-                      inputMode="decimal"
-                      value={i.qty}
-                      onFocus={() => select(i.id)}
-                      onChange={(e) =>
-                        set(cart.map((x) => (x.id === i.id ? { ...x, qty: e.target.value } : x)))
-                      }
-                    />
-                    <button aria-label="+" onClick={() => set(adjust(cart, i.id, 1))}>
-                      <Plus />
-                    </button>
-                    <button
-                      className="link"
-                      aria-label={t.remove}
-                      onClick={() => set(cart.filter((x) => x.id !== i.id))}
-                    >
-                      <Trash2 />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )
-          })}
+              ))}
+            </div>
+            <div className="fields">
+              <Field
+                label={t.received}
+                inputMode="decimal"
+                value={received}
+                placeholder={q ? decimal(q.total_paise) : t.exact}
+                onChange={(e) => amount(e.target.value)}
+              />
+              <label>
+                {change < 0 ? t.due : t.change}
+                <b>{cash < 0 ? '-' : money(Math.abs(change))}</b>
+              </label>
+            </div>
+          </section>
+          <Breakdown q={q} />
         </div>
-        <Breakdown q={q} />
-        <div className="tabs">
-          {payments.map((k) => (
-            <button
-              key={k}
-              aria-pressed={k === payment}
-              onClick={() => {
-                pay(k)
-                amount('')
-              }}
-            >
-              {k}
-            </button>
-          ))}
-        </div>
-        <div className="fields items-center">
-          <Field
-            label={t.received}
-            inputMode="decimal"
-            value={received}
-            placeholder={q ? decimal(q.total_paise) : t.exact}
-            onChange={(e) => amount(e.target.value)}
-          />
-          <div className="text-right">
-            {change < 0 ? t.due : t.change}
-            <h2>{cash < 0 ? '—' : money(Math.abs(change))}</h2>
-          </div>
-        </div>
-        {error && <p role="alert">{error}</p>}
-        <button
-          className="primary text-xl py-4"
-          disabled={busy || !q || change < 0}
-          onClick={generate}
-        >
-          <Printer />
-          {busy ? t.printing : t.generate} · F9
-        </button>
       </fieldset>
+      <aside className="rail">
+        <button className="primary" disabled={!ready} onClick={generate}>
+          <Save />
+          {busy ? t.printing : t.savePrint}
+          <kbd>F12</kbd>
+        </button>
+        <button disabled={busy} onClick={() => reset()}>
+          <Plus />
+          {t.newBill}
+          <kbd>F5</kbd>
+        </button>
+        <button disabled={!selected || busy} onClick={remove}>
+          <Trash2 />
+          {t.deleteLine}
+          <kbd>F7</kbd>
+        </button>
+        <button disabled={!ready} onClick={generate}>
+          <Printer />
+          {t.generate}
+          <kbd>F3</kbd>
+        </button>
+        <button disabled={busy} onClick={() => show(true)}>
+          <History />
+          <span>{t.today}</span>
+          <kbd aria-hidden>F8</kbd>
+        </button>
+        <button disabled={busy} onClick={close}>
+          <LogOut />
+          {t.close}
+          <kbd>F10</kbd>
+        </button>
+        <button disabled={busy} onClick={() => show(true)}>
+          <Search />
+          {t.number}
+          <kbd>F6</kbd>
+        </button>
+      </aside>
       {history && <Today close={() => show(false)} />}
       {receipt && (
         <Modal

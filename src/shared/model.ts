@@ -12,6 +12,14 @@ export const shop = z.object({
   raw: z.boolean().default(false),
   width: z.union([z.literal(58), z.literal(80)]).default(58),
   printer: z.string().max(300).default(''),
+  discount: z
+    .string()
+    .regex(/^\d{1,2}(?:\.\d{1,2})?$/)
+    .optional(),
+  serviceCharge: z
+    .string()
+    .regex(/^\d{1,2}(?:\.\d{1,2})?$/)
+    .optional(),
   inclusive: z.boolean().default(true),
   idle: z.number().int().min(1).max(480).default(10),
   folder: z.string().max(1000).default(''),
@@ -27,6 +35,12 @@ export function today() {
 export const categories = ['Sweets', 'Snacks', 'Drinks', 'Other'] as const
 export const units = ['kg', '100g', 'piece', 'plate'] as const
 export const product = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9_-]{1,16}$/)
+    .optional(),
   id: id.optional(),
   name,
   category: z.enum(categories),
@@ -35,8 +49,9 @@ export const product = z.object({
   gst_percent: z.string().regex(/^(?:\d{1,2}(?:\.\d{1,2})?|100(?:\.00?)?)$/),
   hsn: z.string().trim().min(1).max(16),
   kitchen_note: z.string().max(160),
+  exempt: z.union([z.literal(0), z.literal(1)]).optional(),
   quick_tap: z.union([z.literal(0), z.literal(1)]),
   active: z.union([z.literal(0), z.literal(1)]),
 })
-export type Product = Required<z.infer<typeof product>>
+export type Product = z.infer<typeof product> & { id: number }
 export type Staff = { id: number; name: string; active: number; bills: number }

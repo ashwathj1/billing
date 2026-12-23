@@ -56,10 +56,21 @@ export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: 
     label.padEnd(Math.max(label.length + 1, cols - value.length)) + value
   const date = b.created_at.slice(0, 10).split('-').reverse().join('-')
   const time = b.created_at.slice(11, 16)
+  const order = b.order
+  const ref = b.reference || b.bill_no
+  const totalQty =
+    new Set(b.items.map((i) => i.unit)).size === 1
+      ? String(b.items.reduce((n, i) => n + scaled(i.qty, 3), 0) / 1000)
+      : ''
   if (duplicate) add(t.duplicate, 'heading')
   if (kitchen) {
     add(title, 'heading')
-    add(b.bill_no, 'center')
+    add(ref, 'center')
+    if (order) {
+      add(order.mode.toUpperCase() + ' / ' + order.location, 'center')
+      add('Table: ' + order.table + (order.kot ? '  KOT: ' + order.kot : ''))
+      add(order.steward)
+    }
     add(date + ' ' + time, 'center')
     for (const i of b.items) {
       add(i.qty + ' ' + i.unit + '  ' + i.name, 'food')
@@ -67,15 +78,28 @@ export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: 
     }
   } else {
     add(s.name.toUpperCase(), 'shop')
-    add(s.address, 'center')
-    add('PH: ' + s.phone, 'center')
+    const address = s.address.split(/,\s*(?=chennai\b)/i)
+    add(address.length === 2 ? address[0] : s.address, 'center')
+    if (address.length === 2) add(address[1] + '.PH: ' + s.phone, 'center')
+    else add('PH: ' + s.phone, 'center')
     if (s.gstin) add(t.gstin + ': ' + s.gstin, 'center')
     if (s.fssai) add(t.fssai + ': ' + s.fssai, 'center')
     add(b.payment_mode.toUpperCase() + ' BILL', 'heading')
     if (kind === 'auditCopy') add(title, 'heading')
-    add('Bill No: ' + b.bill_no)
+    if (order) {
+      const waiter = order.steward || (order.mode === 'Parcel' ? 'Parcel' : b.biller_name_snapshot)
+      const left = 'WTR:' + waiter + ' NoP:' + order.persons
+      const num = 'BillNo:' + ref
+      if (left.length + num.length < cols) add(right(left, num))
+      else {
+        add(left)
+        add(num)
+      }
+    } else add('Bill No: ' + ref)
     add(right('Time: ' + time, 'Date: ' + date))
-    add(t.biller + ' ' + b.biller_name_snapshot + (kind === 'auditCopy' ? ' #' + b.biller_id : ''))
+    if (order) add('Table:' + order.table + (order.kot ? '  KOT:' + order.kot : ''))
+    if (kind === 'auditCopy' && b.reference) add(b.bill_no)
+    add(t.biller + ' ' + b.biller_name_snapshot + ' #' + b.biller_id)
     if (kind === 'auditCopy') add(t.status + ' ' + b.status)
     const items = b.items.map((i) => [
       i.name + (i.unit === 'piece' ? '' : ' (' + i.unit + ')'),
@@ -104,7 +128,34 @@ export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: 
       } else add(line(item))
     }
     rule()
-    add(right('TOTAL', decimal(b.total_paise - b.round_off_paise)))
+    const qtyLabel = (totalQty ? totalQty + ' ' : '') + 'TOTAL'
+    const sum = decimal(b.total_paise - b.round_off_paise)
+    const place = order?.location ?? ''
+    if (place.length + qtyLabel.length + sum.length + 2 > cols) {
+      add(place)
+      add(right(qtyLabel, sum))
+    } else
+      add(
+        right(
+          place.padEnd(Math.min(Math.floor(cols * 0.4), cols - qtyLabel.length - sum.length - 1)) +
+            qtyLabel,
+          sum,
+        ),
+      )
+    if (b.adjustments?.discountPaise)
+      add(
+        right(
+          'Discount incl. ' + b.adjustments.discount + '%',
+          '-' + decimal(b.adjustments.discountPaise),
+        ),
+      )
+    if (b.adjustments?.servicePaise)
+      add(
+        right(
+          'Service incl. ' + b.adjustments.serviceCharge + '%',
+          decimal(b.adjustments.servicePaise),
+        ),
+      )
     add(right(t.round, decimal(b.round_off_paise)))
     add('-------------'.padStart(cols), 'short')
     add(decimal(b.total_paise).padStart(cols), 'grand')
@@ -118,6 +169,7 @@ export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: 
       'heading',
     )
   }
+  if (order && !kitchen) add(order.mode.toUpperCase(), 'center')
   const html =
     '<!doctype html><meta charset="utf-8"><style>@page{margin:0}*{box-sizing:border-box}body{width:' +
     (width === 58 ? 48 : 72) +
@@ -126,7 +178,7 @@ export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: 
     'mm;color:#000;font:' +
     (kitchen ? 'bold 14pt' : width === 58 ? '7pt' : '7.25pt') +
     '/1.32 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}' +
-    'div{break-inside:avoid}.shop,.heading,.center{text-align:center}.shop{font:bold 11pt/1.15 Arial,sans-serif;letter-spacing:.25pt;margin-bottom:1mm}.heading,.columns{font-weight:bold}.heading{margin:1.5mm 0}.grand{font:bold 12pt monospace;text-align:right;white-space:normal}.rule,.short{line-height:1}.food{border-top:1px dashed;padding-top:2mm;margin-top:2mm}.note{font-size:10pt}</style>' +
+    'div{break-inside:avoid}.shop,.heading,.center{text-align:center}.shop{font:bold 10pt/1.15 Arial,sans-serif;letter-spacing:.25pt;margin-bottom:1mm}.heading,.columns{font-weight:bold}.heading{margin:1.5mm 0}.grand{font:bold 12pt monospace;text-align:right;white-space:normal}.rule,.short{line-height:1}.food{border-top:1px dashed;padding-top:2mm;margin-top:2mm}.note{font-size:10pt}</style>' +
     htmlRows.join('')
   const raw = Buffer.concat([
     Buffer.from([27, 64]),

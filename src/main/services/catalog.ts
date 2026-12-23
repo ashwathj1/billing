@@ -96,6 +96,16 @@ export function saveProduct(db: DB, u: User, v: z.infer<typeof product>) {
       db.prepare(
         'UPDATE products SET name=?,category=?,unit=?,price_paise=?,gst_percent=?,hsn=?,kitchen_note=?,quick_tap=?,active=?,updated_at=? WHERE id=?',
       ).run(...values, key)
+    let code = v.code ?? (old as Product | undefined)?.code ?? 'G' + String(key).padStart(4, '0')
+    const exists = db.prepare('SELECT id FROM products WHERE code=? AND id<>?')
+    if (v.code && exists.get(code, key)) throw Error(labels.codeTaken)
+    let suffix = 0
+    while (exists.get(code, key)) code = 'P' + key + '-' + ++suffix
+    db.prepare('UPDATE products SET code=?,exempt=? WHERE id=?').run(
+      code,
+      v.exempt ?? (old as Product | undefined)?.exempt ?? 0,
+      key,
+    )
     log(db, u, 'SAVE_PRODUCT', 'product', key, old, v)
     return key
   })()

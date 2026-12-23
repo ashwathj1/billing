@@ -8,9 +8,9 @@ export function find(db: DB, text: string) {
   const pattern = '%' + text + '%'
   return db
     .prepare(
-      'SELECT * FROM bills WHERE bill_no LIKE ? OR biller_name_snapshot LIKE ? ORDER BY id DESC LIMIT 200',
+      'SELECT * FROM bills WHERE bill_no LIKE ? OR biller_name_snapshot LIKE ? OR reference LIKE ? ORDER BY id DESC LIMIT 200',
     )
-    .all(pattern, pattern) as RecordRow[]
+    .all(pattern, pattern, pattern) as RecordRow[]
 }
 export function preview(db: DB, v: z.infer<typeof revision>) {
   const old = bill(db, v.id)
@@ -37,6 +37,10 @@ export function edit(db: DB, u: User, v: z.infer<typeof revision>, reason: strin
         v.id,
       )
       db.prepare('DELETE FROM bill_items WHERE bill_id=?').run(v.id)
+      db.prepare('UPDATE bills SET adjustments=? WHERE id=?').run(
+        JSON.stringify(q.adjustments),
+        v.id,
+      )
       saveItems(db, v.id, q.items)
       const current = bill(db, v.id)
       log(db, u, 'EDIT', 'bill', v.id, old, current, reason)

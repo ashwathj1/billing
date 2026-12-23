@@ -1,0 +1,85 @@
+﻿import { test, expect, _electron } from '@playwright/test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+test('restaurant keyboard sale, code lookup, KOT and bill search', async ({}, info) => {
+  const dir = mkdtempSync(join(tmpdir(), 'restaurant-test-'))
+  const app = await _electron.launch({ args: ['.'], env: { ...process.env, STALL_TEST_DIR: dir } })
+  try {
+    const p = await app.firstWindow()
+    await p.getByLabel('Shop name').waitFor()
+    await p.evaluate(async () => {
+      const call = window.stall.call
+      await call('setup', {
+        shop: { name: 'NEW SRI BALAJI BHAVAN', address: 'MANGADU', phone: '9150047779' },
+        password: 'LocalTestPass',
+      })
+      await call('login', { secret: 'LocalTestPass' })
+      const id = await call('saveStaff', { name: 'Counter', pin: '0424', active: true })
+      await call('logout')
+      await call('login', { id, secret: '0424' })
+    })
+    await p.reload()
+    await expect(p.locator('.quick-items p')).toContainText('No products yet')
+    await p.screenshot({ path: info.outputPath('empty.png') })
+    await p.evaluate(async () => {
+      const call = window.stall.call
+      await call('logout')
+      await call('login', { secret: 'LocalTestPass' })
+      const id = (await call('staff'))[0].id
+      if ((await call('products')).length) throw Error('Expected empty catalog')
+      for (const [code, name, rate] of [
+        ['G0004', 'IDLY', 13],
+        ['G0005', 'VADAI', 15],
+        ['G0006', 'PONGAL', 50],
+        ['G0101', 'EXTRA SWEET', 60],
+      ] as const)
+        await call('saveProduct', {
+          code,
+          name,
+          category: 'Other',
+          unit: 'piece',
+          gst_percent: '0',
+          price_paise: rate * 100,
+          active: 1,
+          quick_tap: 1,
+          hsn: 'sample',
+          kitchen_note: '',
+        })
+      await call('logout')
+      await call('login', { id, secret: '0424' })
+    })
+    await p.reload()
+    await expect(p.locator('.sale-grid tbody tr')).toHaveCount(0)
+
+    await p.getByLabel('Steward').fill('P')
+    await p.getByLabel('KOT No').fill('25')
+    for (const [code, qty] of [
+      ['g0004', '140'],
+      ['G0005', '70'],
+      ['G0006', '70'],
+      ['G0101', '35'],
+    ]) {
+      const input = p.getByLabel('Search products')
+      await input.fill(code)
+      await input.press('Enter')
+      const cell = p.getByRole('row').filter({ hasText: code.toUpperCase() }).getByLabel('Quantity')
+      await cell.fill(qty)
+      await cell.press('Enter')
+    }
+    await expect(p.locator('.settle strong')).toHaveText('₹8470.00')
+    await p.screenshot({ path: info.outputPath('restaurant.png') })
+    await p.keyboard.press('F12')
+    await expect(p.getByRole('dialog')).toContainText('G000001')
+    await p.getByRole('dialog').getByRole('button', { name: 'New bill' }).click()
+    await p.keyboard.press('F6')
+    await p.getByPlaceholder('Search bill number').fill('G000001')
+    await expect(p.locator('summary')).toContainText('8470.00')
+    const bills = await p.evaluate(() => window.stall.call('own'))
+    expect(bills).toHaveLength(1)
+    expect(bills[0].order).toMatchObject({ kot: '25', steward: 'P', mode: 'Restaurant' })
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

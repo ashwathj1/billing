@@ -47,7 +47,7 @@ function Login({ state, refresh }: { state: State; refresh: () => void }) {
   return (
     <main className="welcome">
       <section className="card login">
-        <Logo />
+        <Logo name={state.shop || t.restaurantName} />
         <hr />
         {key ? (
           <>
@@ -67,14 +67,32 @@ function Login({ state, refresh }: { state: State; refresh: () => void }) {
           </>
         ) : (
           <form key={mode} onSubmit={submit} className="stack">
-            {state.shop && <div className="eyebrow">{state.shop}</div>}
             <h1>{setup ? t.setup : recover ? t.recover : t.who}</h1>
             {setup ? (
               <>
                 <p>{t.setupHint}</p>
-                <Field name="name" label={t.name} maxLength={80} required />
-                <Field name="address" label={t.address} required maxLength={250} />
-                <Field label={t.phone} name="phone" type="tel" required maxLength={25} />
+                <Field
+                  name="name"
+                  defaultValue={t.restaurantName}
+                  label={t.name}
+                  maxLength={80}
+                  required
+                />
+                <Field
+                  name="address"
+                  defaultValue={t.restaurantAddress}
+                  label={t.address}
+                  required
+                  maxLength={250}
+                />
+                <Field
+                  label={t.phone}
+                  name="phone"
+                  defaultValue={t.restaurantPhone}
+                  type="tel"
+                  required
+                  maxLength={25}
+                />
               </>
             ) : recover ? (
               <Field name="key" label={t.key} required />

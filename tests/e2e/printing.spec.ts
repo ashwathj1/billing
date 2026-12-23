@@ -66,12 +66,45 @@ test('failed printing survives restart and all six receipt layouts render at the
     expect(await p.evaluate(() => window.stall.call('own').then((b) => b.length))).toBe(1)
     for (const width of [58, 80] as const) {
       const settings = shop.parse({
-        name: 'Sweet Stall',
-        address: 'Market Road',
-        phone: '1234567890',
+        name: 'NEW SRI BALAJI BHAVAN',
+        address: 'NO.68, MAIN ROAD, MANGADU, CHENNAI-600 122',
+        phone: '9150047779',
         width,
       })
-      for (const [i, copy] of copies(result.bill, settings).entries()) {
+      const parcel = {
+        ...result.bill,
+        reference: 'G071922',
+        order: {
+          location: 'GROUND',
+          table: '1',
+          mode: 'Parcel' as const,
+          steward: 'Parcel',
+          persons: 1,
+          kot: '',
+        },
+        items: [
+          {
+            ...result.bill.items[0],
+            unit: 'piece' as const,
+            name: 'MEALS PARCEL',
+            qty: '30',
+            rate_paise: 13000,
+            taxable_paise: 371429,
+            cgst_paise: 9286,
+            sgst_paise: 9285,
+            line_total_paise: 390000,
+          },
+        ],
+        total_paise: 390000,
+        amount_received_paise: 390000,
+        subtotal_paise: 371429,
+        cgst_paise: 9286,
+        sgst_paise: 9285,
+      }
+      for (const [i, copy] of [
+        ...copies(result.bill, settings),
+        copies(parcel, settings)[0],
+      ].entries()) {
         const rendered = await app.evaluate(
           async ({ BrowserWindow }, { html, width }) => {
             const w = new BrowserWindow({
@@ -117,6 +150,11 @@ test('failed printing survives restart and all six receipt layouts render at the
           expect(rendered.text).not.toContain('120.00')
           expect(rendered.text).not.toContain('GST')
           expect(rendered.text).toContain('Pack separately')
+        }
+        if (i === 3) {
+          expect(rendered.text).toContain('3900.00')
+          expect(rendered.text).toContain('PARCEL')
+          expect(rendered.text).toContain('G071922')
         }
         const pdf = Buffer.from(rendered.pdf, 'base64')
         expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')

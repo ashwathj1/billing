@@ -18,7 +18,7 @@ export function Field({
     </label>
   )
 }
-export function Logo() {
+export function Logo({ name = t.restaurantName }: { name?: string }) {
   return (
     <div className="flex gap-3 items-center">
       <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden>
@@ -37,7 +37,7 @@ export function Logo() {
         />
       </svg>
       <strong className="text-xl">
-        {t.brand}
+        {name}
         <span className="brand-subtitle">{t.billing}</span>
       </strong>
     </div>

@@ -9,11 +9,28 @@ type PricedItem = Pick<
   Product,
   'id' | 'name' | 'unit' | 'price_paise' | 'gst_percent' | 'kitchen_note' | 'hsn'
 >
-export function line(p: PricedItem, qty: string, inclusive: boolean): Line {
+export function line(
+  p: PricedItem,
+  qty: string,
+  inclusive: boolean,
+  rates?: NonNullable<Quote['adjustments']>,
+): Line {
   const q = scaled(qty, 3)
   if (q <= 0 || q > 9999999 || (['piece', 'plate'].includes(p.unit) && q % 1000))
     throw Error(labels.badQty)
-  const amount = divide(BigInt(q) * BigInt(p.price_paise), 1000n)
+  const base = divide(BigInt(q) * BigInt(p.price_paise), 1000n)
+  const discount =
+    rates && !rates.exempt.includes(p.id)
+      ? divide(BigInt(base) * BigInt(scaled(rates.discount, 2)), 10000n)
+      : 0
+  const service = rates
+    ? divide(BigInt(base - discount) * BigInt(scaled(rates.serviceCharge, 2)), 10000n)
+    : 0
+  if (rates) {
+    rates.discountPaise += discount
+    rates.servicePaise += service
+  }
+  const amount = base - discount + service
   const percent = BigInt(scaled(p.gst_percent, 2))
   const tax = divide(BigInt(amount) * percent, inclusive ? 10000n + percent : 10000n)
   const taxable = inclusive ? amount - tax : amount

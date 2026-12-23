@@ -8,14 +8,24 @@ export function quote(db: DB, cart: Cart, old?: Bill) {
   if (new Set(cart.map((i) => i.id)).size !== cart.length) throw Error(labels.duplicateProduct)
   const inclusive = old ? !!old.inclusive : settings(db).inclusive
   const lookup = db.prepare('SELECT * FROM products WHERE active=1 AND id=?')
+  const config = settings(db)
+  const rates = {
+    discount: old ? (old.adjustments?.discount ?? '0') : (config.discount ?? '0'),
+    serviceCharge: old ? (old.adjustments?.serviceCharge ?? '0') : (config.serviceCharge ?? '0'),
+    discountPaise: 0,
+    servicePaise: 0,
+    exempt: [...(old?.adjustments?.exempt ?? [])],
+  }
   const lines = cart.map((i) => {
     const saved = old?.items.find((x) => x.product_id === i.id)
-    if (saved) return line({ ...saved, id: i.id, price_paise: saved.rate_paise }, i.qty, inclusive)
+    if (saved)
+      return line({ ...saved, id: i.id, price_paise: saved.rate_paise }, i.qty, inclusive, rates)
     const product = lookup.get(i.id) as Product | undefined
     if (!product) throw Error(labels.unavailable)
-    return line(product, i.qty, inclusive)
+    if (product.exempt && !rates.exempt.includes(i.id)) rates.exempt.push(i.id)
+    return line(product, i.qty, inclusive, rates)
   })
-  return totals(lines, inclusive)
+  return { ...totals(lines, inclusive), adjustments: rates }
 }
 export function saveItems(db: DB, key: number, items: Line[]) {
   const insert = db.prepare(
@@ -43,6 +53,9 @@ export function bill(db: DB, id: number): Bill {
   if (!row) throw Error(labels.unknownBill)
   return {
     ...row,
+    adjustments: JSON.parse(String(row.adjustments || 'null')) ?? undefined,
+    order:
+      JSON.parse((row as RecordRow & { order_json?: string }).order_json || 'null') ?? undefined,
     items: db.prepare('SELECT * FROM bill_items WHERE bill_id=? ORDER BY id').all(id) as Line[],
   }
 }
@@ -79,6 +92,18 @@ export function create(db: DB, user: User, v: z.infer<typeof checkout>) {
           v.payment,
           received,
         )
+      db.prepare('UPDATE bills SET adjustments=? WHERE id=?').run(
+        JSON.stringify(q.adjustments),
+        key.lastInsertRowid,
+      )
+      if (v.order) {
+        const reference = nextReference(db, 0)
+        db.prepare('UPDATE bills SET order_json=?,reference=? WHERE id=?').run(
+          JSON.stringify(v.order),
+          reference,
+          key.lastInsertRowid,
+        )
+      }
       saveItems(db, Number(key.lastInsertRowid), q.items)
       return bill(db, Number(key.lastInsertRowid))
     })
@@ -90,4 +115,11 @@ export function own(db: DB, u: User) {
       .prepare('SELECT id FROM bills WHERE bill_date=? AND biller_id=? ORDER BY id DESC')
       .all(today(), u.id) as { id: number }[]
   ).map((x) => bill(db, x.id))
+}
+
+export function nextReference(db: DB, offset = 1) {
+  const { n } = db.prepare('SELECT coalesce(sum(last_seq),0) n FROM counters').get() as {
+    n: number
+  }
+  return 'G' + String(n + offset).padStart(6, '0')
 }

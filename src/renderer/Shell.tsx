@@ -58,9 +58,7 @@ export function Shell({ user, shop, refresh }: { user: User; shop: string; refre
     <>
       <header className="app-header">
         <div className="shop-heading">
-          <Logo />
-          <span className="header-divider" />
-          <strong className="truncate">{shop}</strong>
+          <Logo name={shop} />
         </div>
         <div className="session-controls">
           <span className="offline-badge">

@@ -6,7 +6,7 @@ A standalone Windows desktop app for a sweet and snack shop. Billing, products, 
 
 **Double-click `Setup.exe` in the main folder. Keep `Register.zip` beside it.** Setup extracts a `Sweet Stall Billing` folder alongside itself. Open `Sweet Stall Billing/Sweet Stall Billing.exe` for later launches. Setup leaves an existing application folder untouched.
 
-For this workspace, the ready-to-run setup files are in **`W:\billing-software`**. A build also places `Setup.exe` and `Register.zip` in this source folder and creates `dist/SweetStallBilling-Portable-1.2.0.zip` for distribution.
+For this workspace, the ready-to-run setup files are in **`W:\billing-software`**. A build also places `Setup.exe` and `Register.zip` in this source folder and creates `dist/SweetStallBilling-Portable-1.3.0.zip` for distribution.
 
 The packaged release uses offline activation. Give the software owner the generated `activation-request.txt`; put the returned `SweetStall.lic` beside the application and choose **Check license**. Complete shop setup and keep the recovery key safe. The source/development app does not require activation.
 
@@ -24,7 +24,7 @@ Use a physical receipt printer. PDF, XPS, OneNote and Fax queues cannot silently
 
 ## Daily use
 
-- **Biller:** product search and category buttons on the left; current bill, payment and change on the right. F2 starts a new bill, F9 saves and prints, and Esc clears an unsaved bill after confirmation.
+- **Biller:** search by code or name above the sales grid. Payment and change appear below the items. F2 starts a new bill, F9 saves and prints, and Esc clears an unsaved bill after confirmation.
 - **Admin:** manage Products and Billers; search/correct/reprint Bills; view Dashboard and Monthly audit; export Excel/PDF; configure backups in Shop settings.
 - **Backups:** choose and save a backup folder, then use Backup now. Automatic daily backups retain the latest 30 files. Restore from backup keeps a safety copy and does not reuse issued bill numbers.
 
@@ -44,7 +44,7 @@ The dependency lockfile pins the tested versions. Electron 45.8.2 uses better-sq
 
 If your terminal has `ELECTRON_RUN_AS_NODE=1`, remove that variable before launching Electron. The development app stores data separately from packaged installations.
 
-### Verification for 1.2.0
+### Verification for 1.3.0
 
 - Unit tests cover billing/GST, role checks, backups, migrations, printing errors and durable retries.
 - Electron end-to-end tests cover setup, staff/products, checkout, restart persistence and retrying a failed print after restart.
@@ -60,3 +60,11 @@ The customer receipt follows the supplied thermal bill photo. It centers the sho
 ## Add a biller
 
 Sign in as Admin and open **Billers → Add biller**. Enter a unique name and a PIN of **4 to 6 digits**. Leading zeros count. Leave **Active** checked and choose **Save changes**. Sign out, choose the biller and enter the PIN. To change a PIN, choose **Edit** beside the biller. Leave the new PIN field blank to keep the existing PIN.
+
+## New Sri Balaji Bhavan sales entry
+
+New shops start with editable Mangadu contact details. For an existing shop, Admin can fill the restaurant details in Shop settings and save after checking the phone number and entering the correct GSTIN. Existing records stay in place. The product list starts empty. Enter your own codes, items and prices in Products.
+
+Choose Restaurant or Parcel and enter location, table, steward, number of persons and optional kitchen order ticket (KOT). Enter a code such as G0004 and press Enter, type the quantity, then press Enter for the next item. F7 removes the selected row. F5 starts a new sale. F3, F9 and F12 each save and print the current sale. F6 and F8 open today's bills for search. F10 signs out. Admin can also search by the new G reference. The original SS identifier remains on audit records. G numbers start from this register's issued count, without importing the old machine's history.
+
+Discounts and service charges default to zero. Admin can set percentages under Billing preferences. A diamond marks products excluded from discount. The service charge applies after discounts. Line amounts include these adjustments and GST. The restaurant receipts retain tax and settlement details. A physical printer is required to verify paper feed and cutting.

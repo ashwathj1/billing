@@ -2,6 +2,7 @@ import { en as labels } from '../../shared/en'
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { salesEntry } from '../db/migrations/003'
 import Database from 'better-sqlite3'
 import { DB, settings, setting, open } from '../db'
 import { today, now, shop } from '../../shared/model'
@@ -43,7 +44,7 @@ function validate(db: DB, source: string, tmp: string) {
       "SELECT name,sql FROM sqlite_master WHERE type IN ('table','trigger','index') AND name NOT LIKE 'sqlite_%' ORDER BY name"
     if (
       other.pragma('integrity_check', { simple: true }) !== 'ok' ||
-      ![1, 2].includes(Number(other.pragma('user_version', { simple: true }))) ||
+      ![1, 2, 3].includes(Number(other.pragma('user_version', { simple: true }))) ||
       (other.pragma('foreign_key_check') as unknown[]).length ||
       !other.prepare("SELECT id FROM users WHERE role='admin'").get() ||
       !setting(other, 'recovery')
@@ -54,6 +55,7 @@ function validate(db: DB, source: string, tmp: string) {
     const staged = new Database(tmp)
     try {
       if (staged.pragma('user_version', { simple: true }) === 1) staged.exec(printJobs)
+      if (staged.pragma('user_version', { simple: true }) === 2) staged.exec(salesEntry)
       if (JSON.stringify(db.prepare(tables).all()) !== JSON.stringify(staged.prepare(tables).all()))
         throw Error(labels.badBackup)
       // Restoring sales must not resurrect old physical print jobs.

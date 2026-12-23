@@ -3,7 +3,7 @@
 ## Start on the shop computer
 
 1. Use Windows 10 or 11 x64. Check the clock and install the printer driver. Print a Windows test page.
-2. Choose a permanent writable local folder, for example `C:\Users\Shop\Billing`. Avoid temporary folders, shared drives and cloud sync. Right-click **SweetStallBilling-Portable-1.2.0.zip** and choose **Extract All**.
+2. Choose a permanent writable local folder, for example `C:\Users\Shop\Billing`. Avoid temporary folders, shared drives and cloud sync. Right-click **SweetStallBilling-Portable-1.3.0.zip** and choose **Extract All**.
 3. Open the extracted folder. Keep **Setup.exe** and **Register.zip** together. Leave the inner ZIP compressed. Double-click **Setup.exe** and choose **Install**. It checks the archive, creates a **Sweet Stall Billing** subfolder and unpacks the app there. Leave **Open Sweet Stall Billing** checked and choose **Finish**.
 4. On first launch, give the software owner **activation-request.txt** from the new subfolder, for example by USB. Put the returned **SweetStall.lic** beside **Sweet Stall Billing.exe** and choose **Check license**. If you closed the prompt, open the app again.
 5. Enter the shop name, address and phone number. Set and confirm an admin password of at least eight characters, up to 72 UTF-8 bytes. Store the one-time recovery key separately and sign in as **Admin**.
@@ -50,7 +50,7 @@ Use Windows x64 with Node.js 22.12 or newer, npm and internet access for depende
 | `npm run dev` | Prepare Electron dependencies, build and open the local app. |
 | `npm run seed` | Open a development register for guided sample setup. |
 | `npm run e2e` | Run Playwright against Electron with temporary data and simulated printing. |
-| `npm run dist` | Create `dist/SweetStallBilling-Portable-1.2.0.zip` with Setup.exe, Register.zip and instructions. |
+| `npm run dist` | Create `dist/SweetStallBilling-Portable-1.3.0.zip` with Setup.exe, Register.zip and instructions. |
 
 For a local build, run `npm run license:key` first. The build reuses this key and embeds only its public half. On a separate build machine, set `STALL_LICENSE_PUBLIC_KEY` to the public Base64 line from the publisher. For GitHub Actions, set the repository variable of that name before running **Windows portable ZIP**. The workflow runs the native tests, builds the ZIP and runs `packaging/check.ps1` to verify extraction and refusal of bad or repeated setup attempts.
 

@@ -1,4 +1,4 @@
-﻿SWEET STALL BILLING 1.2.0
+﻿SWEET STALL BILLING 1.3.0
 
 1. Keep Setup.exe and Register.zip together in a permanent local folder.
 2. Double-click Setup.exe. It creates a Sweet Stall Billing subfolder.

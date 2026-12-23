@@ -7,7 +7,7 @@ import * as corrections from '../services/corrections'
 import { bill } from '../services/billing'
 import { revision, reasons } from '../../shared/bill'
 import * as printing from '../services/printing'
-import { quote, create, own } from '../services/billing'
+import { quote, create, own, nextReference } from '../services/billing'
 import { cart, checkout } from '../../shared/bill'
 import * as catalog from '../services/catalog'
 import { id, product, shop } from '../../shared/model'
@@ -94,6 +94,7 @@ export const routes = {
     })()
     return printing.print(c, u, b, false, true)
   }),
+  nextReference: route('biller', none, (c) => nextReference(c.db)),
   own: route('biller', none, (c, u) => own(c.db, u)),
   start: route('any', none, (c) => ({
     ...start(c.db),
