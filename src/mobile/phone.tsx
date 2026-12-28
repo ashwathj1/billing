@@ -103,8 +103,9 @@ function Phone() {
     fail('')
     pending.current ??= {
       requestId: requestId(),
-      waiter: name.trim(),
+      waiter: staff ? name.trim() : 'Customer',
       tableId: table,
+      source: staff ? 'staff' : 'customer',
       lines: selected.map((d) => ({ id: d.id, qty: cart[d.id] })),
     }
     try {
@@ -197,7 +198,7 @@ function Phone() {
                         {money(d.price_paise)} / {d.unit}
                       </small>
                     </div>
-                    {staff && (
+                    {(staff || !pairing) && (
                       <div className="stepper">
                         {!!cart[d.id] && (
                           <>
@@ -227,7 +228,7 @@ function Phone() {
                 ))}
             </section>
           ))}
-          {staff && (selected.length > 0 || review || stale) && (
+          {(staff || !pairing) && (selected.length > 0 || review || stale) && (
             <footer>
               {error && <p role="alert">{error}</p>}
               <div>

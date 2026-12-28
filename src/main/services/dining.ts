@@ -68,10 +68,10 @@ export function submit(db: DB, input: unknown) {
       const order = Number(
         db
           .prepare(
-            `INSERT INTO dining_orders(request_id,table_id,waiter,created_at)
-      VALUES(?,?,?,?)`,
+            `INSERT INTO dining_orders(request_id,table_id,waiter,created_at,source,status)
+      VALUES(?,?,?,?,?,?)`,
           )
-          .run(v.requestId, v.tableId, v.waiter, now()).lastInsertRowid,
+          .run(v.requestId, v.tableId, v.waiter, now(), v.source, v.source === 'customer' ? 'PENDING' : 'ACCEPTED').lastInsertRowid,
       )
       const insert =
         db.prepare(`INSERT INTO dining_lines(order_id,product_id,name,unit,qty,price_paise,kitchen_note)
@@ -84,7 +84,7 @@ export function submit(db: DB, input: unknown) {
     .immediate()
 }
 
-const selectOrders = `SELECT o.id,t.label,o.waiter,o.created_at,k.id ticket,k.sent_at
+const selectOrders = `SELECT o.id,t.label,o.waiter,o.created_at,o.source,o.status,k.id ticket,k.sent_at
   FROM dining_orders o JOIN dining_tables t ON o.table_id=t.id
   LEFT JOIN kitchen_tickets k ON k.order_id=o.id`
 
@@ -99,6 +99,12 @@ export function inbox(db: DB) {
     .prepare(selectOrders + ' WHERE k.sent_at IS NULL OR k.sent_at>=? ORDER BY o.id')
     .all(today()) as Omit<DiningOrder, 'lines'>[]
   return rows.map((row) => withLines(db, row))
+}
+
+export function accept(db: DB, user: User, id: number) {
+  const result = db.prepare("UPDATE dining_orders SET status='ACCEPTED',handled_by=?,handled_at=? WHERE id=? AND status='PENDING'").run(user.id, now(), id)
+  if (!result.changes) throw Error(t.noJob)
+  log(db, user, 'ORDER_ACCEPTED', 'order', id, { status: 'PENDING' }, { status: 'ACCEPTED' })
 }
 
 export async function sendTicket(c: PrintContext, user: User, id: number) {

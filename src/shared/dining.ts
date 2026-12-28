@@ -17,6 +17,7 @@ export const submission = z
       .min(1)
       .max(30)
       .regex(/^[^\p{Cc}]+$/u),
+    source: z.enum(['customer', 'staff']).default('staff'),
     lines: z
       .array(z.object({ id, qty: z.number().int().min(1).max(999) }).strict())
       .min(1)
@@ -34,5 +35,7 @@ export type DiningOrder = {
   created_at: string
   ticket: number | null
   sent_at: string | null
+  source: 'customer' | 'staff'
+  status: 'PENDING' | 'ACCEPTED' | 'READY' | 'SERVED' | 'REJECTED'
   lines: { name: string; qty: number; unit: string; kitchen_note: string }[]
 }

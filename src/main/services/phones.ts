@@ -146,13 +146,15 @@ export class Phones {
       }
     }
     if (method === 'POST' && match?.[2] === 'orders' && table) {
-      if (!staff || headers['content-type'] !== 'application/json') return res.writeHead(403).end()
+      if (headers['content-type'] !== 'application/json') return res.writeHead(403).end()
       const v = await body(req)
       if (!this.token || headers.authorization !== 'Bearer ' + this.token)
         return res.writeHead(403).end()
       if (!v || typeof v !== 'object' || !('tableId' in v) || v.tableId !== table.id)
         return res.writeHead(400).end()
-      const id = submit(this.context.db, { ...v, tableId: table.id })
+      if (staff && v && typeof v === 'object') (v as Record<string, unknown>).source = 'staff'
+      if (!staff && v && typeof v === 'object') (v as Record<string, unknown>).source = 'customer'
+      const id = submit(this.context.db, { ...v, waiter: staff ? (v as { waiter?: string }).waiter : 'Customer', tableId: table.id })
       this.notify()
       return json({ id })
     }
