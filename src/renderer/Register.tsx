@@ -21,7 +21,7 @@ export function adjust(cart: Cart, id: number, step: number) {
     x.id !== id ? x : { id, qty: (s.slice(0, -3) + '.' + s.slice(-3)).replace(/\.?0+$/, '') },
   )
 }
-export function Breakdown({ q }: { q?: Quote }) {
+export function Breakdown({ q, showTax = true }: { q?: Quote; showTax?: boolean }) {
   return (
     <div className="breakdown">
       {q?.adjustments && (
@@ -36,16 +36,12 @@ export function Breakdown({ q }: { q?: Quote }) {
           </div>
         </>
       )}
-      <div className="row">
-        <span>{t.taxable}</span>
-        {money(q?.subtotal_paise ?? 0)}
-      </div>
-      <div className="row">
-        <span>
-          {t.cgst} + {t.sgst}
-        </span>
-        {money(q?.cgst_paise ?? 0)} + {money(q?.sgst_paise ?? 0)}
-      </div>
+      {showTax ? (
+        <>
+          <div className="row"><span>{t.taxable}</span>{money(q?.subtotal_paise ?? 0)}</div>
+          <div className="row"><span>{t.cgst} + {t.sgst}</span>{money(q?.cgst_paise ?? 0)} + {money(q?.sgst_paise ?? 0)}</div>
+        </>
+      ) : q?.inclusive ? <div className="row inclusive-note"><span>GST included in item prices</span></div> : null}
       <div className="row">
         <span>{t.round}</span>
         {money(q?.round_off_paise ?? 0)}
@@ -468,7 +464,7 @@ export function Register({
               </label>
             </div>
           </section>
-          <Breakdown q={q} />
+          <Breakdown q={q} showTax={false} />
         </div>
       </fieldset>
       <aside className="rail">

@@ -1,9 +1,10 @@
 import { Dining, Inbox } from './Dining'
-import { Dashboard, Monthly } from './Reports'
+import { AuditDashboard, Dashboard, Monthly } from './Reports'
 import {
   QrCode,
   LayoutDashboard,
   CalendarDays,
+  CalendarClock,
   ReceiptText,
   ScrollText,
   Users,
@@ -22,6 +23,7 @@ import { Billers, Products, Settings } from './Admin'
 const pages = {
   dining: [QrCode, Dining],
   dashboard: [LayoutDashboard, Dashboard],
+  auditDashboard: [CalendarClock, AuditDashboard],
   monthly: [CalendarDays, Monthly],
   bills: [ReceiptText, Bills],
   products: [Package, Products],
@@ -98,7 +100,8 @@ export function Shell({ user, shop, refresh }: { user: User; shop: string; refre
           <nav aria-label={t.manage}>
             {(
               [
-                ['overview', ['dashboard', 'bills', 'monthly']],
+                ['overview', ['dashboard', 'bills']],
+                ['auditing', ['auditDashboard', 'monthly']],
                 ['manage', ['dining', 'products', 'staff']],
                 ['administration', ['settings', 'activity']],
               ] as const
