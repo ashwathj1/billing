@@ -23,15 +23,15 @@ function sum(rows: RecordRow[]) {
   }
 }
 function gaps(db: DB, prefix: string, rows: RecordRow[]) {
-  const counters = db.prepare('SELECT * FROM counters WHERE date LIKE ?').all(prefix) as {
+  const counters = db.prepare('SELECT * FROM counters WHERE date LIKE ? OR date=?').all(prefix, prefix.slice(0,4)) as {
     date: string
     last_seq: number
   }[]
-  const ids = new Set(rows.map((r) => r.bill_no))
+  const ids = new Set((db.prepare('SELECT bill_no FROM bills').all() as {bill_no:string}[]).map(r=>r.bill_no))
   const missing: string[] = []
   for (const { date, last_seq } of counters) {
     for (let n = 1; n <= last_seq; n++) {
-      const key = 'SS-' + date.replaceAll('-', '') + '-' + String(n).padStart(4, '0')
+      const key = date.length === 4 ? date.slice(2) + String(n).padStart(4,'0') : 'SS-' + date.replaceAll('-', '') + '-' + String(n).padStart(4, '0')
       if (!ids.has(key)) missing.push(key)
     }
   }

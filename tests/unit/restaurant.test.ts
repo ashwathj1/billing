@@ -33,6 +33,6 @@ it('applies shop percentages only to eligible prices, snapshots them and protect
   routes.login(c, { secret: options.password })
   routes.saveSettings(c, { ...settings(c.db), discount: '0', serviceCharge: '0' })
   expect(routes.preview(c, { id: bill.id, version: 0, items }).difference).toBe(0)
-  expect(routes.find(c, 'G000001')).toHaveLength(1)
+  expect(routes.find(c, bill.bill_no)).toHaveLength(1)
   c.db.close()
 })
