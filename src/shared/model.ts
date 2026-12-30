@@ -21,7 +21,7 @@ export const shop = z.object({
     .string()
     .regex(/^\d{1,2}(?:\.\d{1,2})?$/)
     .optional(),
-  inclusive: z.boolean().default(false),
+  inclusive: z.boolean().default(true),
   idle: z.number().int().min(1).max(480).default(10),
   folder: z.string().max(1000).default(''),
 })

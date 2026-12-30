@@ -220,7 +220,7 @@ export function Products() {
                 name="gst"
                 required
                 inputMode="decimal"
-                defaultValue={edit.gst_percent ?? '10'}
+                defaultValue={edit.gst_percent ?? '5'}
               />
               <Field label={t.hsn} name="hsn" required defaultValue={edit.hsn} />
               <Field label={t.note} name="note" defaultValue={edit.kitchen_note} />

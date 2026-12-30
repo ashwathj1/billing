@@ -199,7 +199,7 @@ export function vegetarian(db: DB, user: User) {
         if (known.get(name)) continue
         saveProduct(db,user,product.parse({
           category,name,unit:'serving',price_paise:rupees*100,active:1,available:1,
-          gst_percent:'10',hsn:'REVIEW',kitchen_note:'',quick_tap:0
+          gst_percent:'5',hsn:'REVIEW',kitchen_note:'',quick_tap:0
         }))
         added++
       }

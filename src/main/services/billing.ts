@@ -7,7 +7,7 @@ import { Cart, checkout, Line, Bill, RecordRow } from '../../shared/bill'
 import { line, totals } from './gst'
 export function quote(db: DB, cart: Cart, old?: Bill) {
   if (new Set(cart.map((i) => i.id)).size !== cart.length) throw Error(labels.duplicateProduct)
-  const inclusive = old ? !!old.inclusive : settings(db).inclusive
+  const inclusive = old ? !!old.inclusive : true
   const lookup = db.prepare('SELECT * FROM products WHERE active=1 AND id=? AND ' + hotelOnly)
   const config = settings(db)
   const rates = {
@@ -73,8 +73,8 @@ export function create(db: DB, user: User, v: z.infer<typeof checkout>) {
         .prepare(
           'INSERT INTO counters VALUES(?,1) ON CONFLICT(date) DO UPDATE SET last_seq=last_seq+1 RETURNING last_seq',
         )
-        .get(date) as { last_seq: number }
-      const no = 'SS-' + date.replaceAll('-', '') + '-' + String(counter.last_seq).padStart(4, '0')
+        .get(date.slice(0, 4)) as { last_seq: number }
+      const no = date.slice(2, 4) + String(counter.last_seq).padStart(4, '0')
       const key = db
         .prepare(
           'INSERT INTO bills(bill_no,bill_date,created_at,biller_id,biller_name_snapshot,inclusive,subtotal_paise,cgst_paise,sgst_paise,round_off_paise,total_paise,payment_mode,amount_received_paise) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -99,7 +99,7 @@ export function create(db: DB, user: User, v: z.infer<typeof checkout>) {
         key.lastInsertRowid,
       )
       if (v.order) {
-        const reference = nextReference(db, 0)
+        const reference = no
         db.prepare('UPDATE bills SET order_json=?,reference=? WHERE id=?').run(
           JSON.stringify(v.order),
           reference,
@@ -120,8 +120,7 @@ export function own(db: DB, u: User) {
 }
 
 export function nextReference(db: DB, offset = 1) {
-  const { n } = db.prepare('SELECT coalesce(sum(last_seq),0) n FROM counters').get() as {
-    n: number
-  }
-  return 'G' + String(n + offset).padStart(6, '0')
+  const year = today().slice(0, 4)
+  const row = db.prepare('SELECT last_seq FROM counters WHERE date=?').get(year) as {last_seq:number} | undefined
+  return year.slice(2) + String((row?.last_seq ?? 0) + offset).padStart(4, '0')
 }

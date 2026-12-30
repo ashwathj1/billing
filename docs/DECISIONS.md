@@ -59,3 +59,6 @@ Each table has a permanent QR stored with the register backup. Guests can browse
 
 ## Unified dining upgrade
 Schema 6 inspects the actual version-5 columns and adds the missing fields from either branch. Existing stage-only orders retain their preparation progress and acceptance is inferred for historical orders. New guest submissions are pending and their source is derived on the host. Incoming report and receipt changes are retained. Deployment HTML/PDF use the existing local edition pending the final guide update.
+
+## Annual numbering and inclusive GST
+New sales always extract GST from the menu price. The default sample rate is 5 percent. Migration 7 updates only 10-percent products still marked HSN REVIEW and enables inclusive shop pricing. Saved bill snapshots retain their original tax mode. Annual counters use a four-digit year key alongside legacy daily counter keys, so backup counter protection applies to both. Numbers use the last two year digits followed by a minimum four-digit sequence, growing beyond 9999. Inclusive final rounding retains the existing nearest-rupee rule.
