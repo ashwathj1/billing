@@ -56,3 +56,6 @@ Discounts and service charges default to zero. Admin can set percentages under B
 - Cashier is the existing biller role with two extra operations, viewing the kitchen inbox and sending a KOT. A KOT keeps its original cashier reference. Deactivate accounts with ticket history. Phone orders use whole portions, one ticket per submission, with a separate optional kitchen printer. Paid checkout stays independent in this setup phase.
 
 Each table has a permanent QR stored with the register backup. Guests can browse and order for dine-in or takeaway. Staff choose an active table number in the private waiter page. The cashier receives the assigned table and controls KOT printing.
+
+## Unified dining upgrade
+Schema 6 inspects the actual version-5 columns and adds the missing fields from either branch. Existing stage-only orders retain their preparation progress and acceptance is inferred for historical orders. New guest submissions are pending and their source is derived on the host. Incoming report and receipt changes are retained. Deployment HTML/PDF use the existing local edition pending the final guide update.

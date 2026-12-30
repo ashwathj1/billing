@@ -1,4 +1,4 @@
-import { it, expect, vi } from 'vitest'
+﻿import { it, expect, vi } from 'vitest'
 import { admin, item, register } from './helpers'
 import { dispatch, routes } from '../../src/main/ipc'
 it('denies all admin handlers directly', () => {
@@ -12,7 +12,7 @@ it('denies all admin handlers directly', () => {
         'logout',
         'create',
         'own',
-        'inbox',
+        'inbox', 'acceptOrder',
         'sendTicket',
         'quote',
         'retry',
@@ -48,3 +48,4 @@ it('manages staff and products, locks on attempt five and resets PIN', () => {
     /0011|4242|1111|hash/,
   )
 })
+

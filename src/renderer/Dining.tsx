@@ -275,13 +275,16 @@ export function Inbox() {
                     {l.kitchen_note && <p>{l.kitchen_note}</p>}
                   </div>
                 ))}
+                {o.status === 'PENDING' && (
+                  <button className="primary" onClick={async () => { await call('acceptOrder', o.id); reload() }}>Accept customer order</button>
+                )}
                 {o.sent_at ? (
                   <b className="flex gap-2 text-wine">
                     <ChefHat />
                     Ticket issued · {o.sent_at.slice(11, 16)}
                   </b>
                 ) : (
-                  <button disabled={!!printing} className="primary" onClick={() => send(o.id)}>
+                  <button disabled={!!printing || o.status === 'PENDING'} className="primary" onClick={() => send(o.id)}>
                     <Printer />
                     {printing === o.id ? t.printing : o.ticket ? t.retry : t.sendKitchen}
                   </button>
