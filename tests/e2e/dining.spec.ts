@@ -16,6 +16,7 @@ test('live menu, waiter submission and cashier ticket on a disposable register',
         password: 'LocalTestPass',
       })
       await call('login', { secret: 'LocalTestPass' })
+      await call('saveSupplier',{name:'Server',pin:'4567',active:true})
       return call('saveStaff', { name: 'Counter', pin: '1234', active: true })
     })
     await p.reload()
@@ -67,6 +68,8 @@ test('live menu, waiter submission and cashier ticket on a disposable register',
     const guest = await phone(tableUrl)
     const staff = await phone(waiter)
     expect((await fetch(url + '/waiter/menu')).status).toBe(403)
+    await staff.getByPlaceholder('PIN').fill('4567')
+    await staff.getByRole('button',{name:'Sign in'}).click()
     const selector = staff.getByRole('combobox', { name: 'Table No' })
     await expect(selector).toHaveValue('')
     await selector.selectOption({ label: 'A1' })
@@ -120,7 +123,7 @@ test('live menu, waiter submission and cashier ticket on a disposable register',
         await fetch(url + '/waiter/orders', {
           method: 'POST',
           headers: {
-            authorization: 'Bearer ' + waiter.split('#')[1],
+            authorization: await staff.evaluate(()=> 'Bearer '+localStorage.getItem('supplierSession')),
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -155,6 +158,7 @@ test('live menu, waiter submission and cashier ticket on a disposable register',
       await guest.getByRole('button',{name:'Place order'}).click()
       await expect(guest.getByRole('status')).toContainText(mode)
       await expect(p.getByRole('dialog')).toContainText('Customer Meena / '+mode)
+      await p.getByRole('button',{name:'Accept customer order'}).click()
       const card = cook.locator('.slip').filter({hasText:'Meena'})
       await expect(card).toContainText(mode+' / Table A1')
       await card.getByText('Start preparing').click()
@@ -178,11 +182,12 @@ test('live menu, waiter submission and cashier ticket on a disposable register',
     await guest.getByRole('button',{name:'Add Masala Dosa', exact:true}).click()
     await guest.getByRole('button',{name:'Add Filter Coffee'}).click()
     await guest.getByRole('button',{name:/Review order/}).click()
-    await expect(guest.locator('.phone-total')).toContainText('CGST 5%')
-    await expect(guest.locator('.phone-total')).toContainText('SGST 5%')
-    await expect(guest.locator('.phone-total')).toContainText('110.00')
+    await expect(guest.locator('.phone-total')).toContainText('CGST 2.5%')
+    await expect(guest.locator('.phone-total')).toContainText('SGST 2.5%')
+    await expect(guest.locator('.phone-total')).toContainText('100.00')
     await guest.screenshot({path:info.outputPath('review.png')})
     await guest.getByRole('button',{name:'Place order'}).click()
+    await p.evaluate(async()=>{const call=window.stall.call;await call('logout');await call('login',{id:2,secret:'1234'});for(const order of await call('inbox'))if(order.status==='PENDING')await call('acceptOrder',order.id)})
     await expect(cook.getByText('Meena',{exact:false})).toBeVisible()
     await selector.selectOption({label:'A2'})
     await staff.locator('summary').click()

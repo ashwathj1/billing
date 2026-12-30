@@ -3,6 +3,9 @@ import { z } from 'zod'
 export const id = z.number().int().positive().safe()
 export const name = z.string().trim().min(1).max(80)
 export const shop = z.object({
+  autoStart: z.boolean().default(true),
+  wifiSsid: z.string().max(100).default(''),
+  wifiPassword: z.string().max(100).default(''),
   name,
   address: z.string().trim().min(1).max(250),
   phone: z.string().trim().min(1).max(25),

@@ -65,3 +65,8 @@ New sales always extract GST from the menu price. The default sample rate is 5 p
 
 ## Table settlement
 Guest acceptance and rejection are cashier actions. Pending and rejected requests cannot enter the kitchen board or print KOTs. Preparation stages are audited. Table checkout loads every accepted unbilled order and requires the same order IDs and quantities when saving. A changed table must be reloaded. Claims and bill insertion share one transaction. Voiding a bill keeps the orders claimed, preventing accidental duplicate payment.
+
+## Supplier access and Windows startup
+Suppliers have separate named PIN accounts administered under Dining room. The daily pairing QR grants access to login, and each authenticated session expires at India-local midnight or host restart. Deactivation takes effect on the next request. The configured host address and network are reused after restart. Windows auto-start defaults on for packaged builds and can be disabled in settings. Shop Wi-Fi credentials generate a join QR alongside the table QR. The Android wrapper uses Capacitor 8 and a native QR scanner, then loads the existing phone interface from the selected private host. The APK uses a development signing key until the owner supplies a release signing identity.
+
+The native barcode dependency requires Android 8 (API 26) or newer. The supplier browser end-to-end test passed, including individual login, table ordering, cashier guest acceptance and kitchen/service actions. Capacitor references are https://capacitorjs.com/docs/v8/android and https://capacitorjs.com/docs/v8/getting-started/environment-setup .

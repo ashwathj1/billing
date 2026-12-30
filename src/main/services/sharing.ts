@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 const key = z.string().regex(/^[a-f0-9]{64}$/)
 const schema = z.object({
+  day: z.string().default(''),
   host: z.string().ip({version:'v4'}),
   network: z.string().min(1),
   waiter: key,

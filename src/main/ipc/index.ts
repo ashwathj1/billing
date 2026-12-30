@@ -1,3 +1,4 @@
+import { suppliers, saveSupplier, supplierInput } from '../services/suppliers'
 import { vegetarian } from '../services/vegetarian'
 import type { Phones } from '../services/phones'
 import * as dining from '../services/dining'
@@ -48,8 +49,11 @@ function route<S extends z.ZodTypeAny, R>(
 }
 const none = z.undefined()
 export const routes = {
+  suppliers: route('admin',none,c=>suppliers(c.db)),
+  saveSupplier: route('admin',supplierInput,(c,u,v)=>saveSupplier(c.db,u,v)),
   sharingStatus: route('any',none,c=>c.phones?.status()),
   diningSetup: route('admin', none, (c) => ({
+    wifi: {ssid:settings(c.db).wifiSsid ?? '',password:settings(c.db).wifiPassword ?? ''},
     ...c.phones!.info(),
     tables: dining.tableLinks(c.db),
   })),

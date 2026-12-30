@@ -1,3 +1,5 @@
+import { SupplierSessions, suppliers } from './suppliers'
+import { today } from '../../shared/model'
 import { quote } from './billing'
 import { cart } from '../../shared/bill'
 import { networkId, SharingStore, Connection } from './sharing'
@@ -34,6 +36,7 @@ async function body(req: IncomingMessage) {
 }
 
 export class Phones {
+  private suppliers = new SupplierSessions()
   private server?: Server
   private streams = new Set<ServerResponse>()
   private timer?: NodeJS.Timeout
@@ -55,7 +58,16 @@ export class Phones {
     private active: (connected:boolean)=>void,
   ) {}
 
+  private rotatePairing() {
+    if(this.saved && this.saved.day!==today()) {
+      this.saved={...this.saved,day:today(),waiter:randomBytes(32).toString('hex')}
+      this.token=this.saved.waiter
+      this.store.save(this.saved)
+      this.suppliers.clear()
+    }
+  }
   info() {
+    this.rotatePairing()
     return {
       addresses: addresses(),
       savedHost: this.saved?.host,
@@ -117,7 +129,7 @@ export class Phones {
     try {
       const network=await networkId(host)
       if(generation!==this.generation) throw Error()
-      const saved={host,network,waiter:randomBytes(32).toString('hex'),kitchen:randomBytes(32).toString('hex')}
+      const saved={host,network,day:today(),waiter:randomBytes(32).toString('hex'),kitchen:randomBytes(32).toString('hex')}
       await this.listen(saved)
       if(generation!==this.generation) throw Error()
       this.store.save(saved)
@@ -200,6 +212,7 @@ export class Phones {
   }
 
   private async handle(req: IncomingMessage, res: ServerResponse) {
+    this.rotatePairing()
     const { method, url, headers } = req
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -216,8 +229,12 @@ export class Phones {
       return res.writeHead(403).end()
     const json = (value: unknown) =>
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(value))
-    const staff = headers.authorization === 'Bearer ' + this.token
+    const paired = headers.authorization === 'Bearer ' + this.token && this.saved?.day===today()
+    const supplier = this.suppliers.get(this.context.db,headers.authorization)
+    const staff = !!supplier
     const cook = headers.authorization === 'Bearer ' + this.kitchen
+    if(method==='GET' && url==='/suppliers' && paired) return json(suppliers(this.context.db).filter(s=>s.active))
+    if(method==='POST' && url==='/supplier-login' && paired) return json({token:this.suppliers.login(this.context.db,await body(req))})
     const match = /^\/t\/([a-f0-9-]{36})(?:\/(menu|orders))?$/.exec(url ?? '')
     const table =
       match &&
@@ -273,7 +290,7 @@ export class Phones {
     if (method === 'POST' && url === '/stage') {
       if (!(staff || cook) || headers['content-type'] !== 'application/json') return res.writeHead(403).end()
       const data = await body(req) as {id:number; stage:string}
-      if (!this.token || headers.authorization !== 'Bearer ' + (cook ? this.kitchen : this.token))
+      if (!(cook || this.suppliers.get(this.context.db,headers.authorization)))
         return res.writeHead(403).end()
       advance(this.context.db, data.id, data.stage, cook)
       this.orderUpdate()
@@ -296,9 +313,13 @@ export class Phones {
     if (method === 'POST' && url === '/waiter/orders') {
       if (!staff || headers['content-type'] !== 'application/json') return res.writeHead(403).end()
       const v = await body(req)
-      if (!this.token || headers.authorization !== 'Bearer ' + this.token)
+      if (!this.suppliers.get(this.context.db,headers.authorization))
         return res.writeHead(403).end()
-      const id = submit(this.context.db, v)
+      const id = this.context.db.transaction(()=>{
+        const id=submit(this.context.db,{...(v as object),waiter:supplier!.name})
+        this.context.db.prepare('UPDATE dining_orders SET supplier_id=? WHERE id=? AND supplier_id IS NULL').run(supplier!.id,id)
+        return id
+      })()
       this.orderUpdate()
       return json({ id })
     }

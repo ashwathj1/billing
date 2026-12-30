@@ -105,7 +105,7 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
     )
     await p.screenshot({ path: testInfo.outputPath('billing-small.png') })
     await p.keyboard.press('F9')
-    await expect(p.getByText(/SS-\d+-0001/)).toBeVisible()
+    await expect(p.getByRole('dialog').getByText(/\d{2}0001.*ACTIVE/)).toBeVisible()
     await expect(p.getByRole('dialog').getByText(/Uma/)).toBeVisible()
     await button('New bill').click()
     await app.close()
@@ -114,7 +114,7 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
     await again.getByLabel('Personal PIN').fill('1501')
     await again.getByRole('button', { name: 'Sign in' }).click()
     await again.getByText('My bills today').click()
-    await expect(again.locator('summary').filter({ hasText: /SS-\d+-0001/ })).toBeVisible()
+    await expect(again.locator('summary').filter({ hasText: /\d{2}0001/ })).toBeVisible()
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })

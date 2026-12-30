@@ -17,7 +17,8 @@ if ((pairing || kitchen) && location.hash) {
   localStorage.setItem(tokenKey, location.hash.slice(1))
   history.replaceState(null, '', location.pathname)
 }
-const authorization = 'Bearer ' + localStorage.getItem(tokenKey)
+const pairingAuthorization = 'Bearer ' + localStorage.getItem('staff')
+const authorization = 'Bearer ' + localStorage.getItem(kitchen ? 'kitchen' : 'supplierSession')
 
 // crypto.randomUUID requires HTTPS on phones. getRandomValues also works on a private LAN.
 function requestId() {
@@ -45,6 +46,7 @@ function useMenu() {
       try {
         const response = await fetch(tablePath + '/menu', pairing ? { headers: { authorization } } : {})
         if (response.status === 403) {
+          if(pairing && sessionStorage.getItem('supplierDay')) {sessionStorage.removeItem('supplierDay');localStorage.removeItem('supplierSession');location.reload();return}
           if (current === version) setStatus(t.scanAgain)
           return
         }
@@ -343,4 +345,11 @@ function Phone() {
     </main>
   )
 }
-createRoot(document.getElementById('root')!).render(kitchen ? <Board kitchen authorization={authorization} /> : <Phone />)
+function SupplierLogin() {
+  const [rows,setRows]=useState<{id:number;name:string}[]>([])
+  const [error,fail]=useState('')
+  useEffect(()=>{fetch('/suppliers',{headers:{authorization:pairingAuthorization}}).then(async r=>{if(!r.ok) throw Error('Scan today?s supplier QR.');setRows(await r.json())}).catch(e=>fail(String(e)))},[])
+  return <main><h1>Supplier login</h1><form onSubmit={async e=>{e.preventDefault();const data=new FormData(e.currentTarget);try {const r=await fetch('/supplier-login',{method:'POST',headers:{authorization:pairingAuthorization,'Content-Type':'application/json'},body:JSON.stringify({id:Number(data.get('id')),pin:data.get('pin')})});if(!r.ok) throw Error('Login failed.');localStorage.setItem('supplierSession',(await r.json()).token);sessionStorage.setItem('supplierDay',new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}));location.reload()}catch(e){fail(String(e))}}}><select name="id">{rows.map(r=><option value={r.id} key={r.id}>{r.name}</option>)}</select><input name="pin" type="password" inputMode="numeric" placeholder="PIN" required/><button>Sign in</button><p role="alert">{error}</p></form></main>
+}
+const signedToday=sessionStorage.getItem('supplierDay')===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})
+createRoot(document.getElementById('root')!).render(kitchen ? <Board kitchen authorization={authorization} /> : pairing && !signedToday ? <SupplierLogin/> : <Phone />)

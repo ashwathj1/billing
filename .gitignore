@@ -11,3 +11,7 @@ playwright-report/
 issuer.pem
 SweetStall.lic
 activation-request.txt
+
+supplier-app/android/.gradle/
+supplier-app/android/**/build/
+supplier-app/android/local.properties
