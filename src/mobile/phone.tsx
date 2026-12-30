@@ -1,18 +1,22 @@
+import {line, totals, splitLabel} from '../shared/pricing'
+import { Board } from './Board'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Utensils, ConciergeBell, Search } from 'lucide-react'
-import type { Menu, DiningTable, Submission } from '../shared/dining'
+import type { Menu, DiningTable, Submission, CustomerRequest } from '../shared/dining'
 import { money } from '../shared/money'
 import { en as t } from '../shared/en'
 import './phone.css'
 
 const pairing = location.pathname === '/waiter'
-const tablePath = location.pathname.startsWith('/t/') ? location.pathname : ''
-if (pairing && location.hash) {
-  localStorage.setItem('staff', location.hash.slice(1))
+const tablePath = location.pathname === '/' ? '' : location.pathname
+const kitchen = location.pathname === '/kitchen'
+const tokenKey = kitchen ? 'kitchen' : 'staff'
+if ((pairing || kitchen) && location.hash) {
+  localStorage.setItem(tokenKey, location.hash.slice(1))
   history.replaceState(null, '', location.pathname)
 }
-const authorization = 'Bearer ' + localStorage.getItem('staff')
+const authorization = 'Bearer ' + localStorage.getItem(tokenKey)
 
 // crypto.randomUUID requires HTTPS on phones. getRandomValues also works on a private LAN.
 function requestId() {
@@ -28,7 +32,7 @@ function requestId() {
 function useMenu() {
   const [menu, setMenu] = useState<Menu>()
   const [table, setTable] = useState<DiningTable>()
-  const [staff, setStaff] = useState(false)
+  const [tables, setTables] = useState<DiningTable[]>([])
   const [status, setStatus] = useState(t.loading)
   useEffect(() => {
     let version = 0
@@ -38,16 +42,20 @@ function useMenu() {
       const current = ++version
       clearTimeout(retry)
       try {
-        const response = await fetch(tablePath + '/menu', { headers: { authorization } })
+        const response = await fetch(tablePath + '/menu', pairing ? { headers: { authorization } } : {})
+        if (response.status === 403) {
+          if (current === version) setStatus(t.scanAgain)
+          return
+        }
         if (response.status === 404) {
           if (current === version) setStatus(t.tableUnavailable)
           return
         }
         if (!response.ok) throw Error()
-        const data: Menu & { table?: DiningTable; staff?: boolean } = await response.json()
+        const data: Menu & { table?: DiningTable; tables?: DiningTable[] } = await response.json()
         if (current !== version) return
         setTable(data.table)
-        setStaff(!!data.staff)
+        setTables(data.tables ?? [])
         setMenu(data)
         setStatus('')
       } catch {
@@ -68,29 +76,52 @@ function useMenu() {
       stream.close()
     }
   }, [])
-  return { menu, table, staff, status }
+  return { menu, table, tables, status }
 }
 
 function Phone() {
-  const { menu, table: current, staff, status } = useMenu()
+  const { menu, table: guestTable, tables, status } = useMenu()
+  const staff = pairing
+  const [chosen, choose] = useState(0)
+  const current = staff ? tables.find((item) => item.id === chosen) : guestTable
   const [name, rename] = useState('')
-  const table = current?.id ?? 0
+  const [service, selectService] = useState<CustomerRequest['service']>('Dine-in')
+  const [category, filter] = useState('')
+  const orderable = staff || !!guestTable
   const [cart, set] = useState<Record<number, number>>({})
   const [query, search] = useState('')
   const [review, show] = useState(false)
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
   const [sent, confirm] = useState(0)
-  const pending = useRef<Submission>()
+  const pending = useRef<Submission | CustomerRequest>()
+  useEffect(() => {
+    if (chosen && !current && !pending.current) {
+      choose(0)
+      show(false)
+      fail(t.tableUnavailable)
+    }
+  }, [chosen, current])
   const dishes = menu?.dishes ?? []
   const selected = dishes.filter((d) => cart[d.id])
+  const quote = (() => {
+    if (!menu || !selected.length || selected.length > 100) return
+    const rates = {discount:menu.discount, serviceCharge:menu.serviceCharge, discountPaise:0, servicePaise:0, exempt:selected.filter(d=>d.exempt).map(d=>d.id)}
+    try {
+      const items=selected.map(d=>line({...d,hsn:'',kitchen_note:''},String(cart[d.id]),menu.inclusive,rates))
+      return {...totals(items,menu.inclusive,!menu.inclusive),rates}
+    } catch { return }
+  })()
+  const rateLabel = splitLabel(selected)
   const stale =
-    Object.values(cart).filter(Boolean).length !== selected.length || (!!table && !current)
+    Object.values(cart).filter(Boolean).length !== selected.length || (!!chosen && !current)
   const visible = review
     ? selected
-    : dishes.filter((d) => d.name.toLowerCase().includes(query.trim().toLowerCase()))
+    : dishes.filter((d) => (!category || d.category === category) && d.name.toLowerCase().includes(query.trim().toLowerCase()))
   const locked = busy || !!pending.current
   function reset() {
+    choose(0)
+    filter('')
     search('')
     set({})
     show(false)
@@ -98,19 +129,19 @@ function Phone() {
     pending.current = undefined
   }
   async function send() {
-    if (busy) return
+    if (busy || !current || (!pending.current && !quote)) return
     wait(true)
     fail('')
     pending.current ??= {
       requestId: requestId(),
-      waiter: name.trim(),
-      tableId: table,
+      ...(staff ? {waiter:name.trim()} : {customer:name.trim(), service}),
+      tableId: current.id,
       lines: selected.map((d) => ({ id: d.id, qty: cart[d.id] })),
     }
     try {
       const res = await fetch(tablePath + '/orders', {
         method: 'POST',
-        headers: { authorization, 'Content-Type': 'application/json' },
+        headers: { ...(staff ? { authorization } : {}), 'Content-Type': 'application/json' },
         body: JSON.stringify(pending.current),
         signal: AbortSignal.timeout(12000),
       })
@@ -119,8 +150,14 @@ function Phone() {
         fail(res.status === 403 ? t.scanAgain : t.staleOrder)
         return
       }
+      if (res.status === 429) {
+        fail('Too many requests. Wait a minute and retry.')
+        return
+      }
       if (!res.ok) throw Error()
       confirm((await res.json()).id)
+      if (!staff) rename('')
+      window.scrollTo(0,0)
       reset()
     } catch {
       fail(t.retryOrder)
@@ -144,26 +181,45 @@ function Phone() {
           </strong>
         )}
       </header>
-      {pairing ? (
-        <p>{t.scanTable}</p>
-      ) : status ? (
+      {status ? (
         <p role="status">{status}</p>
       ) : (
         <>
           {!!sent && (
             <p className="success" role="status">
               {t.orderNumber}
-              {sent} · {t.sentOrder}
+              {sent} · {staff ? t.sentOrder : service + ' sent to kitchen and cashier. Pay at the counter.'}
             </p>
           )}
+          {staff && <Board kitchen={false} authorization={authorization} />}
+          {guestTable && <fieldset disabled={locked}>
+            <label>Your name<input autoComplete="given-name" maxLength={30} value={name} placeholder="Enter name" onChange={e=>rename(e.target.value)} /></label>
+            <label>Order type<select value={service} onChange={e=>{confirm(0);selectService(e.target.value as CustomerRequest['service'])}}>
+              <option>Dine-in</option><option>Takeaway</option>
+            </select></label>
+          </fieldset>}
           {staff && (
             <fieldset disabled={locked}>
+              <label>
+                {t.table}
+                <select value={current?.id ?? ''} disabled={!tables.length || review}
+                  onChange={(e) => {
+                    choose(Number(e.target.value))
+                    confirm(0)
+                    fail('')
+                  }}>
+                  <option value="">{t.chooseTable}</option>
+                  {tables.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+              </label>
               <label>
                 {t.waiterName}
                 <input maxLength={30} value={name} onChange={(e) => rename(e.target.value)} />
               </label>
             </fieldset>
           )}
+          {staff && !tables.length && <p>{t.noTables}</p>}
+          {!review && !!dishes.length && <small className="tax-note">{menu?.inclusive ? 'Prices include GST' : 'Menu prices exclude GST'}{splitLabel(dishes) && ' / CGST'+splitLabel(dishes)+' + SGST'+splitLabel(dishes)}</small>}
           {!review && !!dishes.length && (
             <div className="search">
               <Search size={19} />
@@ -174,7 +230,11 @@ function Phone() {
               />
             </div>
           )}
-          {review && <h2>{t.review}</h2>}
+          {!review && dishes.length > 0 && <nav aria-label="Menu categories">
+            {['', ...new Set(dishes.map(d=>d.category))].map(c=><button key={c} aria-pressed={c===category} onClick={()=>{filter(c);search('')}}>{c || 'All dishes'}</button>)}
+          </nav>}
+          {review && <h2>{staff ? t.review : service} / Table {current?.label}</h2>}
+          {error && !locked && <p role="alert">{error}</p>}
           {stale && <p role="alert">{t.staleOrder}</p>}
           {!dishes.length ? (
             <section className="empty">
@@ -197,7 +257,7 @@ function Phone() {
                         {money(d.price_paise)} / {d.unit}
                       </small>
                     </div>
-                    {staff && (
+                    {orderable && (
                       <div className="stepper">
                         {!!cart[d.id] && (
                           <>
@@ -212,7 +272,7 @@ function Phone() {
                           </>
                         )}
                         <button
-                          disabled={locked || cart[d.id] >= 999}
+                          disabled={!current || locked || cart[d.id] >= 999}
                           aria-label={t.add + ' ' + d.name}
                           onClick={() => {
                             confirm(0)
@@ -227,9 +287,21 @@ function Phone() {
                 ))}
             </section>
           ))}
-          {staff && (selected.length > 0 || review || stale) && (
+          {orderable && (selected.length > 0 || review || stale) && (
             <footer>
-              {error && <p role="alert">{error}</p>}
+              {quote ? <div className="phone-total">
+                {review && <>
+                  {quote.rates.discountPaise > 0 && <div>Discount <b>-{money(quote.rates.discountPaise)}</b></div>}
+                  {quote.rates.servicePaise > 0 && <div>Service charge <b>{money(quote.rates.servicePaise)}</b></div>}
+                  <div>Taxable amount <b>{money(quote.subtotal_paise)}</b></div>
+                  <div>CGST{rateLabel} <b>{money(quote.cgst_paise)}</b></div>
+                  <div>SGST{rateLabel} <b>{money(quote.sgst_paise)}</b></div>
+                  {!!quote.round_off_paise && <div>Round off <b>{money(quote.round_off_paise)}</b></div>}
+                </>}
+                <div>Total due <b>{money(quote.total_paise)}</b></div>
+              </div> : <p role="alert">Check the quantities and limit the order to 100 different dishes.</p>}
+              {review && !name.trim() && <p>Enter your name above to order.</p>}
+              {error && locked && <p role="alert">{error}</p>}
               <div>
                 {review && !locked && <button onClick={() => show(false)}>{t.backToMenu}</button>}
                 <button
@@ -246,16 +318,16 @@ function Phone() {
                   className="primary"
                   disabled={
                     busy ||
-                    (!pending.current && (!current || !name.trim() || stale || !selected.length))
+                    (!pending.current && (!quote || !current || !name.trim() || stale || !selected.length))
                   }
                   onClick={send}
                 >
-                  {busy ? t.working : pending.current ? t.retrySend : t.sendOrder}
+                  {busy ? t.working : pending.current ? t.retrySend : staff ? t.sendOrder : 'Place order'}
                 </button>
               ) : (
                 <button
                   className="primary"
-                  disabled={stale || !selected.length}
+                  disabled={!quote || !current || stale || !selected.length}
                   onClick={() => {
                     show(true)
                     window.scrollTo(0, 0)
@@ -271,4 +343,4 @@ function Phone() {
     </main>
   )
 }
-createRoot(document.getElementById('root')!).render(<Phone />)
+createRoot(document.getElementById('root')!).render(kitchen ? <Board kitchen authorization={authorization} /> : <Phone />)

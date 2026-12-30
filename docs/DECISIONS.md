@@ -1,11 +1,18 @@
 # Implementation decisions
 
+## Fixed prices and receipt output
+
+Enter a base price in Products and use the **combined** GST percentage. The sample menu uses 10% for the requested 5% CGST and 5% SGST split. Leave **Prices include GST** unchecked. A 100.00 base adds 5.00 CGST and 5.00 SGST for 110.00 due. New exclusive bills retain paise. Confirm rates, HSN and registration details before live use.
+
+Without a connected printer, choose **Save PDF files** under **Admin > Shop settings > Receipt printer**. Choose 58 mm and press **Test Print**, then **Open receipt folder**. Save changes. Each sale generates customer, kitchen and audit copies. A separate kitchen printer receives its copy if configured. Saving a PDF does not send paper to a printer.
+
+For thermal output, install the printer driver and print a Windows test page. Refresh the printer list, select the physical queue, test it and save changes. Retry pending paper jobs only after selecting that queue. An existing bill retains its saved tax amounts.
+
 ## Portable distribution
 
 - The later request for an extract-and-run ZIP supersedes the installed desktop shortcut and installer output in AGENTS.md. Electron Builder packages the Windows x64 directory. A small NSIS setup checks the companion ZIP against a built-in SHA-256 digest, extracts to a staging folder and moves it into place. The app lives beside Setup. There is no system-wide registration, elevated setup or uninstaller.
 - The packaged app stores the register in its own Data subfolder. Existing app directories are never merged or replaced. Use backup and restore to migrate sales.
-- A release requires offline approval for one Windows installation, computer UUID and canonical application folder. The activation request contains a hash of these values and the publisher's public key. Only the publisher holds the Ed25519 signing key. The bundled main process verifies the signature before database access. The software owner controls how many requests are approved.
-- This discourages ordinary copying. It cannot prevent copying files, reading a copied SQLite database, modifying the client or cloning a machine identity. It cannot deactivate a previous offline copy remotely. No online licensing service is used.
+- Each distributed copy opens offline on any supported Windows PC. A new register starts at shop setup and an existing register opens at staff sign-in.
 
 ## Register behavior
 
@@ -16,14 +23,14 @@
 - Monthly filters affect the screen totals. Gap checks and exports cover the whole month. Sales count only non-voided rows. Products rank by line sales before bill-level rounding. Spreadsheet rupee amounts use exact decimal text.
 - Each copy is a separate print job. The Windows driver controls cutting for HTML jobs. Raw ESC/POS is an explicit fallback to avoid double printing after uncertain driver errors. A spooler acknowledgement cannot confirm physical output. Retry state is stored in SQLite and survives restart. Reprints require admin access.
 - Backups use SQLite VACUUM INTO for a consistent snapshot, including committed WAL changes. Restore validates and stages a replacement, saves the prior register and carries forward higher daily counters to avoid reusing issued numbers. Restoring an older file may therefore leave sequence gaps.
-- Sample setup requires an empty development catalog. Run `npm run seed`, complete setup if necessary, sign in as admin and choose both sample PINs. No default credentials are embedded. The hotel setup leaves the catalog empty.
+- Sample setup requires an empty development catalog. Run `npm run seed`, complete setup if necessary, sign in as admin and choose both sample PINs. No default credentials are embedded. Clear the vegetarian menu option for this development workflow.
 - The optional manual Windows build workflow supplies a native build and test path for contributors on other platforms. Playwright uses a disposable user data directory and fake printer only in unpackaged test runs.
 
 ## December 2026 usability and printing update
 
 - The single desktop app now has a compact register, grouped admin navigation, and separate settings sections for shop details, printing, billing and backups. The minimum desktop window keeps checkout visible.
 - New shops default to 58 mm for the requested small thermal printer. Existing shop settings are not overwritten.
-- A printer must be explicitly selected. Known interactive virtual printers are rejected with a clear message rather than silently falling back to an unrelated Windows queue. Test Print uses the form's current settings without silently saving them.
+- Select a thermal printer or use the built-in PDF destination. Test Print uses the current form settings.
 - Schema v2 adds durable print jobs. Bill creation and its print job commit together. Each acknowledged copy advances the job; failed jobs are retained independently and can be retried after restart by their owner or an admin. A crash between physical printing and acknowledgement can still cause a duplicate on retry. Restoring a backup deliberately clears old print jobs; admin reprint remains available.
 - Version 1 databases migrate in place and version 1 backups are upgraded in a staging copy before restore. Back up before changing versions.
 - The build pins Electron 45.8.2 and electron-builder 26.18.0 alongside the lockfile. It can use electron-builder's cached NSIS compiler without an administrator install. It writes Setup.exe and Register.zip into the source root, in addition to the distribution ZIP. For this delivery both files are copied to W:\billing-software as requested.
@@ -35,17 +42,17 @@ The customer receipt follows the supplied thermal bill photo. It centers the sho
 
 ## New Sri Balaji Bhavan sales entry
 
-New shops start with editable Mangadu contact details. For an existing shop, Admin can fill the restaurant details in Shop settings and save after checking the phone number and entering the correct GSTIN. Existing records stay in place. The product list starts empty. Enter your own codes, items and prices in Products.
+New shops start with editable Mangadu contact details. For an existing shop, Admin can fill the restaurant details in Shop settings and save after checking the phone number and entering the correct GSTIN. Existing records stay in place. Review the editable vegetarian menu in Products.
 
 Choose Restaurant or Parcel and enter location, table, steward, number of persons and optional kitchen order ticket (KOT). Enter a code such as G0004 and press Enter, type the quantity, then press Enter for the next item. F7 removes the selected row. F5 starts a new sale. F3, F9 and F12 each save and print the current sale. F6 and F8 open today's bills for search. F10 signs out. Admin can also search by the new G reference. The original SS identifier remains on audit records. G numbers start from this register's issued count, without importing the old machine's history.
 
-Discounts and service charges default to zero. Admin can set percentages under Billing preferences. A diamond marks products excluded from discount. The service charge applies after discounts. Line amounts include these adjustments and GST. The restaurant receipts retain tax and settlement details. A physical printer is required to verify paper feed and cutting.
+Discounts and service charges default to zero. Admin can set percentages under Billing preferences. A diamond marks products excluded from discount. The service charge applies after discounts. The default line amounts reflect adjustments before GST. The restaurant receipts retain tax and settlement details. A physical printer is required to verify paper feed and cutting.
 
 ## Hotel POS phase 1
 
-- The owner's staged menu instruction supersedes the sample product seed and previous category choices. The seed creates development billers only. Restrict new catalog entries and counter lookups to Main dishes, Meals and Beverages. Old product rows stay in SQLite for historical receipts and corrections. No legacy row is automatically published. Legacy names and codes remain reserved.
+- Setup offers 163 vegetarian dishes. Re-importing preserves existing products and availability.
 - Keep the existing desktop identity, data location and packaging. Use the register as one local host, with a browser-based phone client. No cloud account, mobile package or separately installed server is required. Admin starts sharing explicitly for each session. HTTP is limited to a selected private IPv4 address or loopback. Use trusted networks only.
-- The guest QR is read-only. Staff use a separate, revocable shared session QR and enter their display name. The phone client has no desktop login or IPC access. Use POST for submissions, Server-Sent Events for phone refreshes and IPC for incoming orders. See [the protocol and schema](HOTEL_POS.md).
+- The guest QR accepts orders for one active table. Staff use a separate, revocable shared session QR and enter their display name. The phone client has no desktop login or IPC access. Use POST for submissions, Server-Sent Events for phone refreshes and IPC for incoming orders. See [the protocol and schema](HOTEL_POS.md).
 - Cashier is the existing biller role with two extra operations, viewing the kitchen inbox and sending a KOT. A KOT keeps its original cashier reference. Deactivate accounts with ticket history. Phone orders use whole portions, one ticket per submission, with a separate optional kitchen printer. Paid checkout stays independent in this setup phase.
 
-Each table has a permanent QR stored with the register backup. Guests can view its menu. Paired staff scan that same code at the table to order. The cashier receives the assigned table and controls KOT printing.
+Each table has a permanent QR stored with the register backup. Guests can browse and order for dine-in or takeaway. Staff choose an active table number in the private waiter page. The cashier receives the assigned table and controls KOT printing.

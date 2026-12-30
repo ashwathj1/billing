@@ -52,6 +52,12 @@ export function Dining() {
           </h2>
           {data.url ? (
             <>
+              <details>
+                <summary>Kitchen screen</summary>
+                <p>Open this private link on the kitchen device. Staff can mark orders preparing and ready.</p>
+                <label>Private kitchen link<input readOnly value={data.kitchen} onFocus={e=>e.target.select()} /></label>
+                <Code label="Kitchen screen" url={data.kitchen} />
+              </details>
               <div className="tabs">
                 <button aria-pressed={!staff} onClick={() => showStaff(false)}>
                   {t.guestQr}
@@ -74,6 +80,12 @@ export function Dining() {
               )}
               {(staff || table) && (
                 <Code url={staff ? data.waiter : tableUrl} label={staff ? t.staffQr : t.guestQr} />
+              )}
+              {staff && (
+                <label>
+                  {t.waiterLink}
+                  <input readOnly value={data.waiter} onFocus={(e) => e.target.select()} />
+                </label>
               )}
               {!staff &&
                 (table ? (
@@ -191,16 +203,18 @@ export function Inbox() {
   const [open, show] = useState(false)
   const [sent, tab] = useState(false)
   const [error, fail] = useState('')
+  const [output, note] = useState('')
   const [printing, print] = useState(0)
   useEffect(() => window.stall.onIncoming(reload), [reload])
-  const pending = list?.filter((x) => !x.sent_at) ?? []
-  const done = list?.filter((x) => x.sent_at).reverse() ?? []
+  const pending = list?.filter((x) => !x.sent_at && x.stage !== 'Served') ?? []
+  const done = list?.filter((x) => x.sent_at || x.stage === 'Served').reverse() ?? []
   const rows = sent ? done : pending
   async function send(id: number) {
     print(id)
     fail('')
     try {
-      await call('sendTicket', id)
+      const pdf=await call('sendTicket', id)
+      note(pdf ? t.pdfSaved+pdf : t.printed)
     } catch (e) {
       fail(message(e))
     } finally {
@@ -236,6 +250,7 @@ export function Inbox() {
                 {error} {t.retryHint}
               </p>
             )}
+            {output && <p className="notice" role="status">{output}</p>}
             {!rows.length && <p className="notice">{sent ? t.noTickets : t.noOrders}</p>}
             {rows.map((o) => (
               <article key={o.id} className="card stack">
@@ -249,7 +264,7 @@ export function Inbox() {
                   </b>
                 </div>
                 <p>
-                  {o.waiter} · {o.created_at.slice(0, 16).replace('T', ' ')}{' '}
+                  {o.customer ? 'Customer ' + o.customer : 'Waiter ' + o.waiter} / {o.service} / {o.stage} · {o.created_at.slice(0, 16).replace('T', ' ')}{' '}
                   {o.ticket && ' · ' + t.ticket + ' #' + o.ticket}
                 </p>
                 {o.lines.map((l, i) => (
@@ -263,7 +278,7 @@ export function Inbox() {
                 {o.sent_at ? (
                   <b className="flex gap-2 text-wine">
                     <ChefHat />
-                    {t.printed} · {o.sent_at.slice(11, 16)}
+                    Ticket issued · {o.sent_at.slice(11, 16)}
                   </b>
                 ) : (
                   <button disabled={!!printing} className="primary" onClick={() => send(o.id)}>

@@ -121,6 +121,7 @@ export function Billers() {
 }
 export function Products() {
   const [list, reload] = useLoad(() => call('products'))
+  const [notice, notify] = useState('')
   const [edit, set] = useState<Partial<Product>>(),
     [q, search] = useState('')
   return (
@@ -129,6 +130,13 @@ export function Products() {
         <div>
           <h1>{t.products}</h1>
           <p className="page-hint">{t.productHint}</p>
+          <button onClick={async () => {
+            if (!confirm('Add missing vegetarian dishes to the live menu with sample prices and 10% combined GST? Existing dishes stay unchanged.')) return
+            try { notify((await call('vegetarian')) + ' dishes added.'); reload() }
+            catch (e) { notify(message(e)) }
+          }}>Add vegetarian menu</button>
+          {notice && <p role="status">{notice}</p>}
+          {list?.some(p=>p.hsn==='REVIEW') && <p className="notice">Sample menu - Review prices, GST and HSN before billing. The GST field is the combined rate. Enter 10 for 5% CGST and 5% SGST.</p>}
         </div>
         <button className="primary" onClick={() => set({})}>
           <Plus />
@@ -212,7 +220,7 @@ export function Products() {
                 name="gst"
                 required
                 inputMode="decimal"
-                defaultValue={edit.gst_percent}
+                defaultValue={edit.gst_percent ?? '10'}
               />
               <Field label={t.hsn} name="hsn" required defaultValue={edit.hsn} />
               <Field label={t.note} name="note" defaultValue={edit.kitchen_note} />
@@ -326,7 +334,7 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
               {t.printer}
               <select name="printer" defaultValue={s.printer}>
                 <option value="">{t.defaultPrinter}</option>
-                {[...new Set([s.printer, ...(printers ?? [])])].filter(Boolean).map((k) => (
+                {[...new Set([s.printer, ...(printers ?? [])])].filter(k=>k && !/Microsoft XPS|OneNote|^Fax$/i.test(k)).map((k) => (
                   <option key={k}>{k}</option>
                 ))}
               </select>
@@ -335,7 +343,7 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
               {t.kitchenPrinter}
               <select name="kitchenPrinter" defaultValue={s.kitchenPrinter}>
                 <option value="">{t.samePrinter}</option>
-                {[...new Set([s.kitchenPrinter, ...(printers ?? [])])].filter(Boolean).map((k) => (
+                {[...new Set([s.kitchenPrinter, ...(printers ?? [])])].filter(k=>k && !/Microsoft XPS|OneNote|^Fax$/i.test(k)).map((k) => (
                   <option key={k}>{k}</option>
                 ))}
               </select>
@@ -343,6 +351,7 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
             <Choice label={t.paper} name="width" values={['58', '80']} value={String(s.width)} />
           </div>
           <div className="settings-actions">
+            <button type="button" onClick={()=>call('openReceipts').catch(e=>fail(message(e)))}>Open receipt folder</button>
             <button type="button" onClick={refreshPrinters}>
               <RefreshCw />
               {t.refreshPrinters}
@@ -358,8 +367,8 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
                 fail('')
                 notify('')
                 try {
-                  await call('testPrint', current)
-                  notify(t.printed)
+                  const folder = await call('testPrint', current)
+                  notify(folder ? t.pdfSaved + folder : t.printed)
                 } catch (e) {
                   fail(message(e))
                 } finally {
@@ -407,6 +416,7 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
               required
               defaultValue={s.idle}
             />
+            <p className="helper">Keep this off to add GST to fixed menu prices. A 100.00 item at 10% costs 110.00.</p>
             <label className="check-row">
               <input name="inclusive" type="checkbox" defaultChecked={s.inclusive} />
               {t.inclusive}

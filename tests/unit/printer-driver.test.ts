@@ -60,8 +60,8 @@ it('reports missing, virtual and failed printers instead of silently succeeding'
   await expect(driver().send(copy, { ...s, printer: 'Missing' })).rejects.toThrow(
     'Printer not found',
   )
-  mocked.printers.mockResolvedValue([{ name: 'Microsoft Print to PDF' }])
-  await expect(driver().send(copy, { ...s, printer: 'Microsoft Print to PDF' })).rejects.toThrow(
+  mocked.printers.mockResolvedValue([{ name: 'Microsoft XPS Document Writer' }])
+  await expect(driver().send(copy, { ...s, printer: 'Microsoft XPS Document Writer' })).rejects.toThrow(
     'physical receipt printer',
   )
   expect(mocked.print).not.toHaveBeenCalled()

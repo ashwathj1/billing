@@ -1,7 +1,7 @@
 {
   "name": "sweet-stall-billing",
   "productName": "Sweet Stall Billing",
-  "version": "1.3.0",
+  "version": "1.6.0",
   "private": true,
   "description": "Offline sweet shop register",
   "author": "Sweet Stall Billing",
@@ -13,9 +13,7 @@
     "seed": "npm run desktop && electron . --seed",
     "test": "npm rebuild better-sqlite3 && vitest run",
     "e2e": "npm run desktop && playwright test",
-    "dist": "npm run build -- --protected && electron-builder --win --x64 --dir && node scripts/package.mjs",
-    "license:key": "node scripts/issuer.mjs key",
-    "license": "node scripts/issuer.mjs"
+    "dist": "npm run build && electron-builder --win --x64 --dir && node scripts/package.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

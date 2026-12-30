@@ -903,7 +903,7 @@ dialog {
 }
 .sale-title {
   padding: 10px 18px;
-  background: #e2efe5;
+  background: #f6f9f8;
   border-bottom: 1px solid #c1d8c7;
   color: #164b32;
   gap: 26px;
@@ -912,8 +912,7 @@ dialog {
 .sale-title h1 {
   margin-right: auto;
   font-size: 21px;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
+  letter-spacing: -0.4px;
 }
 .sale-title b {
   margin-left: 7px;
@@ -966,7 +965,7 @@ dialog {
   flex: 1;
   min-height: 110px;
   overflow: auto;
-  background: repeating-linear-gradient(white 0 43px, #e5ece7 43px 44px);
+  background: white;
 }
 .sale-grid table {
   border: 0;
@@ -982,7 +981,7 @@ dialog {
 }
 .sale-grid th {
   color: white;
-  background: #174c35;
+  background: #183e37;
   text-transform: none;
   font-size: 14px;
   font-weight: 550;
@@ -1075,13 +1074,13 @@ dialog {
   align-items: center;
   padding: 16px 18px;
   gap: 24px;
-  border-top: 3px solid #174c35;
+  border-top: 1px solid #c8d8d2;
   background: #f9fcf9;
 }
 .settle strong {
   font-size: clamp(32px, 3.5vw, 58px);
   letter-spacing: -1px;
-  color: #802569;
+  color: #104c42;
   overflow-wrap: anywhere;
 }
 .settle h2 {
@@ -1163,3 +1162,28 @@ dialog {
     line-height: 1.35;
   }
 }
+
+.sales {background: #edf2f1; gap:16px}
+.sales-body { box-shadow:0 2px 6px #152e2608; border-color:#d2deda }
+.sales .rail {min-width:0}
+.rail button {box-shadow:0 1px 2px #19332e08}
+.rail kbd {border-color:#aec9c1; opacity:.78}
+.rail button:last-child {margin-top:auto}
+.output-name {font-size:12px;text-align:center;color:#47645d;overflow-wrap:anywhere;margin:-3px 0 9px}
+.sale-grid td,.sale-grid th {border-right:none}
+.sale-grid tr:nth-child(even):not([aria-selected='true']) td {background:#f7faf9}
+.sale-grid tr[aria-selected='true'] td {background:#e4f2ed}
+.sale-grid td:nth-child(7) {font-weight:650}
+.settle .breakdown > div {font-size:14px;line-height:1.6}
+.settle strong {font-variant-numeric:tabular-nums;line-height:1.3}
+.sales .settle {background:#f5f9f8}
+.notice,[role=alert] {overflow-wrap:anywhere}
+.settings-section .helper {line-height:1.5}
+@media(max-width:1150px){.sales{gap:8px}.rail button{padding:10px 6px}}
+
+.quick-items {scrollbar-width:none;flex-wrap:wrap;overflow:hidden;height:36px}
+.browse {background:#ebf4ef;color:#16564b;min-height:36px;white-space:nowrap;font-size:14px}
+.pick-fields {display:grid;grid-template-columns:1.5fr 1fr; gap:10px}
+.menu-picker {overflow:auto;max-height:55vh;margin-top:14px}
+.menu-picker button {display:grid;grid-template-columns:72px 1fr auto;text-align:left;width:100%;border-radius:0;border:none;border-bottom:1px solid var(--line)}
+.menu-picker b {color:var(--wine)}

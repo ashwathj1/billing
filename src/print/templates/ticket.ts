@@ -7,7 +7,7 @@ export function ticketCopy(order: DiningOrder, width: 58 | 80): Copy {
     t.kitchen,
     t.ticket + ' #' + order.ticket + ' · ' + t.orderNumber + order.id,
     t.table + ' ' + order.label,
-    order.waiter,
+    order.service + ' / ' + (order.customer || order.waiter),
     order.created_at.slice(0, 16).replace('T', ' '),
     ...order.lines.flatMap((l) =>
       [l.qty + ' × ' + l.name + ' (' + l.unit + ')', l.kitchen_note].filter(Boolean),

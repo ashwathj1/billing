@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { DB, log, settings } from '../db'
-import { now, today, User } from '../../shared/model'
-import { DiningOrder, DiningTable, Menu, submission } from '../../shared/dining'
+import { now, today, User, categories } from '../../shared/model'
+import { DiningOrder, DiningTable, Menu, submission, customerRequest } from '../../shared/dining'
 import { en as t } from '../../shared/en'
 import { hotelOnly } from './catalog'
 import { PrintContext } from './printing'
@@ -10,15 +10,18 @@ import { ticketCopy } from '../../print/templates/ticket'
 const available = 'active=1 AND available=1 AND ' + hotelOnly
 
 export function menu(db: DB): Menu {
-  return {
-    name: settings(db).name,
+  const shop = settings(db)
+  const result = {
+    name: shop.name, inclusive:shop.inclusive, discount:shop.discount ?? '0', serviceCharge:shop.serviceCharge ?? '0',
     dishes: db
       .prepare(
-        `SELECT id,name,category,price_paise,unit FROM products
+        `SELECT id,name,category,price_paise,unit,gst_percent,exempt FROM products
       WHERE ${available} ORDER BY category,name`,
       )
       .all() as Menu['dishes'],
   }
+  result.dishes.sort((a,b) => categories.indexOf(a.category) - categories.indexOf(b.category))
+  return result
 }
 
 export function tables(db: DB) {
@@ -54,8 +57,9 @@ export function saveTable(db: DB, user: User, label: string, active: boolean) {
   })()
 }
 
-export function submit(db: DB, input: unknown) {
-  const v = submission.parse(input)
+export function submit(db: DB, input: unknown, guest = false) {
+  const v = guest ? { ...customerRequest.parse(input), waiter: '' }
+    : { ...submission.parse(input), customer: '', service: 'Dine-in' }
   return db
     .transaction(() => {
       const prior = db
@@ -68,10 +72,10 @@ export function submit(db: DB, input: unknown) {
       const order = Number(
         db
           .prepare(
-            `INSERT INTO dining_orders(request_id,table_id,waiter,created_at)
-      VALUES(?,?,?,?)`,
+            `INSERT INTO dining_orders(request_id,table_id,waiter,created_at,customer,service)
+      VALUES(?,?,?,?,?,?)`,
           )
-          .run(v.requestId, v.tableId, v.waiter, now()).lastInsertRowid,
+          .run(v.requestId, v.tableId, v.waiter, now(), v.customer, v.service).lastInsertRowid,
       )
       const insert =
         db.prepare(`INSERT INTO dining_lines(order_id,product_id,name,unit,qty,price_paise,kitchen_note)
@@ -84,7 +88,7 @@ export function submit(db: DB, input: unknown) {
     .immediate()
 }
 
-const selectOrders = `SELECT o.id,t.label,o.waiter,o.created_at,k.id ticket,k.sent_at
+const selectOrders = `SELECT o.id,t.label,o.waiter,o.customer,o.service,o.stage,o.created_at,k.id ticket,k.sent_at
   FROM dining_orders o JOIN dining_tables t ON o.table_id=t.id
   LEFT JOIN kitchen_tickets k ON k.order_id=o.id`
 
@@ -94,10 +98,23 @@ function withLines(db: DB, row: Omit<DiningOrder, 'lines'>): DiningOrder {
     .all(row.id) as DiningOrder['lines']
   return { ...row, lines }
 }
+export function board(db: DB) {
+  const rows = db.prepare(selectOrders + " WHERE o.stage <> 'Served' ORDER BY o.id").all() as Omit<DiningOrder, 'lines'>[]
+  return rows.map(row => withLines(db, row))
+}
+
+export function advance(db: DB, id: number, stage: string, kitchen: boolean) {
+  const from = kitchen ? (stage === 'Preparing' ? 'New' : stage === 'Ready' ? 'Preparing' : null)
+    : stage === 'Served' ? 'Ready' : null
+  if (!from || !Number.isSafeInteger(id) ||
+      !db.prepare('UPDATE dining_orders SET stage=? WHERE id=? AND stage=?').run(stage,id,from).changes)
+    throw Error('Refresh the order list.')
+}
+
 export function inbox(db: DB) {
   const rows = db
-    .prepare(selectOrders + ' WHERE k.sent_at IS NULL OR k.sent_at>=? ORDER BY o.id')
-    .all(today()) as Omit<DiningOrder, 'lines'>[]
+    .prepare(selectOrders + " WHERE (o.stage <> 'Served' AND k.sent_at IS NULL) OR k.sent_at>=? OR o.created_at>=? ORDER BY o.id")
+    .all(today(),today()) as Omit<DiningOrder, 'lines'>[]
   return rows.map((row) => withLines(db, row))
 }
 
@@ -120,14 +137,15 @@ export async function sendTicket(c: PrintContext, user: User, id: number) {
   c.printing = true
   try {
     if (!c.printer) throw Error(t.noPrinter)
-    await c.printer.send(ticketCopy(order, shop.width), {
+    const folder = await c.printer.send({...ticketCopy(order, shop.width),fileName:"KOT-"+order.ticket}, {
       ...shop,
       printer: shop.kitchenPrinter || shop.printer,
     })
     db.transaction(() => {
       db.prepare('UPDATE kitchen_tickets SET sent_at=? WHERE order_id=?').run(now(), id)
-      log(db, user, 'KOT_SENT', 'order', id, undefined, { ticket: order.ticket })
+      log(db, user, 'KOT_SENT', 'order', id, undefined, { ticket: order.ticket, pdf:!!folder })
     })()
+    return folder
   } finally {
     c.printing = false
   }

@@ -21,7 +21,7 @@ export const shop = z.object({
     .string()
     .regex(/^\d{1,2}(?:\.\d{1,2})?$/)
     .optional(),
-  inclusive: z.boolean().default(true),
+  inclusive: z.boolean().default(false),
   idle: z.number().int().min(1).max(480).default(10),
   folder: z.string().max(1000).default(''),
 })
@@ -33,8 +33,8 @@ export function now(ms = Date.now()) {
 export function today() {
   return now().slice(0, 10)
 }
-export const categories = ['Main dishes', 'Meals', 'Beverages'] as const
-export const units = ['kg', '100g', 'piece', 'plate'] as const
+export const categories = ["Breakfast","Dosa & uthappam","Meals","Rice & biryani","Soups & starters","Indian breads","Main dishes","Fried rice & noodles","Evening tiffin","Desserts","Beverages"] as const
+export const units = ['kg', '100g', 'piece', 'plate', 'serving'] as const
 export const product = z.object({
   code: z
     .string()

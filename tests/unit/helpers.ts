@@ -1,4 +1,4 @@
-import { open } from '../../src/main/db'
+import { open,settings } from '../../src/main/db'
 import { Context, routes } from '../../src/main/ipc'
 export const options = {
   shop: { name: 'Sample', address: 'Main Road', phone: '123' },
@@ -8,6 +8,7 @@ export function admin(file = ':memory:') {
   const c: Context = { db: open(file) }
   routes.setup(c, options)
   routes.login(c, { secret: options.password })
+  routes.saveSettings(c,{...settings(c.db),inclusive:true})
   return c
 }
 export const item = {

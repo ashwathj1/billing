@@ -3,6 +3,7 @@ import { admin, item, register } from './helpers'
 import { dispatch, routes } from '../../src/main/ipc'
 it('denies all admin handlers directly', () => {
   const { c } = register()
+  expect(Object.keys(routes.output(c,undefined)).sort()).toEqual(['pdf','printer','width'])
   for (const k of Object.keys(routes)) {
     if (
       ![
@@ -18,6 +19,8 @@ it('denies all admin handlers directly', () => {
         'touch',
         'nextReference',
         'pendingPrints',
+        'output',
+        'sharingStatus',
       ].includes(k)
     )
       expect(() => dispatch(c, k), k).toThrow('Access denied')

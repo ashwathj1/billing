@@ -1,5 +1,6 @@
+import { splitLabel } from '../shared/pricing'
 import React, { useState, useEffect, useRef } from 'react'
-import { Search, Printer, Plus, Trash2, History, LogOut, Save } from 'lucide-react'
+import { Search, Plus, Trash2, History, LogOut, Save } from 'lucide-react'
 import { today } from '../shared/model'
 import type { Order } from '../shared/bill'
 import { decimal, money, paise, scaled } from '../shared/money'
@@ -24,7 +25,7 @@ export function adjust(cart: Cart, id: number, step: number) {
 export function Breakdown({ q }: { q?: Quote }) {
   return (
     <div className="breakdown">
-      {q?.adjustments && (
+      {q?.adjustments && (q.adjustments.discountPaise > 0 || q.adjustments.servicePaise > 0) && (
         <>
           <div className="row">
             <span>Disc. ({q.adjustments.discount}%)</span>
@@ -41,10 +42,12 @@ export function Breakdown({ q }: { q?: Quote }) {
         {money(q?.subtotal_paise ?? 0)}
       </div>
       <div className="row">
-        <span>
-          {t.cgst} + {t.sgst}
-        </span>
-        {money(q?.cgst_paise ?? 0)} + {money(q?.sgst_paise ?? 0)}
+        <span>{t.cgst}{splitLabel(q?.items ?? [])}</span>
+        {money(q?.cgst_paise ?? 0)}
+      </div>
+      <div className="row">
+        <span>{t.sgst}{splitLabel(q?.items ?? [])}</span>
+        {money(q?.sgst_paise ?? 0)}
       </div>
       <div className="row">
         <span>{t.round}</span>
@@ -79,7 +82,7 @@ export function Details({ b }: { b: Bill }) {
         <div className="row" key={i.product_id}>
           <b>{i.name}</b>
           {i.qty} {i.unit} × {money(i.rate_paise)} · {i.gst_percent}%
-          <b>{money(i.line_total_paise)}</b>
+          <b>{money(b.inclusive ? i.line_total_paise : i.taxable_paise)}</b>
         </div>
       ))}
       <Breakdown q={b} />
@@ -137,6 +140,7 @@ export function Register({
   dirty: React.MutableRefObject<boolean>
 }) {
   const [order, update] = useState<Order>(() => drafts.get(user)?.order ?? initial)
+  const [output] = useLoad(()=>call('output'))
   const [reference, refreshRef] = useLoad(() => call('nextReference'))
   const input = useRef<HTMLInputElement>(null)
   const grid = useRef<HTMLDivElement>(null)
@@ -148,8 +152,10 @@ export function Register({
     [error, fail] = useState(''),
     [payment, pay] = useState<(typeof payments)[number]>('Cash'),
     [received, amount] = useState('')
+  const [browse, setBrowse] = useState(false)
+  const [group, setGroup] = useState('')
   const [history, show] = useState(false),
-    [receipt, saved] = useState<{ bill: Bill; failure: string }>(),
+    [receipt, saved] = useState<{ bill: Bill; failure: string; pdf?:string }>(),
     [busy, wait] = useState(false)
   const lock = useRef(false)
   const q = quoted?.cart === cart ? quoted.q : undefined
@@ -221,6 +227,7 @@ export function Register({
   function add(id: number) {
     set((current) => adjust(current, id, 1))
     select(id)
+    setBrowse(false)
     search('')
     requestAnimationFrame(() => {
       const el = grid.current?.querySelector<HTMLInputElement>('[data-item="' + id + '"]')
@@ -358,8 +365,9 @@ export function Register({
               }
             }}
           />
+          <button className="browse" onClick={()=>{setGroup('');setBrowse(true)}}>Menu ({found.length})</button>
           <div className="quick-items">
-            {found.map((p) => (
+            {found.slice(0,6).map((p) => (
               <button key={p.id} onClick={() => add(p.id)}>
                 <small>{p.code}</small>
                 {p.name}
@@ -410,7 +418,7 @@ export function Register({
                     </td>
                     <td>{p && decimal(p.price_paise)}</td>
                     <td>{p?.gst_percent}</td>
-                    <td>{q ? decimal(q.items[n].line_total_paise) : '...'}</td>
+                    <td>{q ? decimal(q.inclusive ? q.items[n].line_total_paise : q.items[n].taxable_paise) : '...'}</td>
                     <td>
                       <button
                         aria-label={t.remove}
@@ -434,7 +442,7 @@ export function Register({
         <div className="settle">
           <section>
             <small>
-              {quantity === null ? cart.length + ' items' : 'Qty ' + quantity + ' ' + [...units][0]}
+              {cart.length} {cart.length===1 ? 'item' : 'items'}{quantity !== null && ' / Qty ' + quantity}
             </small>
             <h2>{t.net}</h2>
             <strong>{money(q?.total_paise ?? 0)}</strong>
@@ -472,11 +480,12 @@ export function Register({
         </div>
       </fieldset>
       <aside className="rail">
-        <button className="primary" disabled={!ready} onClick={generate}>
+        <button className="primary" title="Generate Bill (F3, F9 or F12)" disabled={!ready} onClick={generate}>
           <Save />
-          {busy ? t.printing : t.savePrint}
+          {busy ? 'Saving...' : output?.pdf ? 'Save PDF' : t.savePrint}
           <kbd>F12</kbd>
         </button>
+        <div className="output-name">{output?.pdf ? 'PDF files' : output?.printer} / {output?.width} mm</div>
         <button disabled={busy} onClick={() => reset()}>
           <Plus />
           {t.newBill}
@@ -486,11 +495,6 @@ export function Register({
           <Trash2 />
           {t.deleteLine}
           <kbd>F7</kbd>
-        </button>
-        <button disabled={!ready} onClick={generate}>
-          <Printer />
-          {t.generate}
-          <kbd>F3</kbd>
         </button>
         <button disabled={busy} onClick={() => show(true)}>
           <History />
@@ -502,12 +506,23 @@ export function Register({
           {t.close}
           <kbd>F10</kbd>
         </button>
-        <button disabled={busy} onClick={() => show(true)}>
-          <Search />
-          {t.number}
-          <kbd>F6</kbd>
-        </button>
+
       </aside>
+      {browse && <Modal title="Choose an item" close={()=>setBrowse(false)}>
+        <div className="pick-fields">
+          <input aria-label="Filter menu" placeholder="Name or code" value={query} onChange={e=>search(e.target.value)}/>
+          <select aria-label="Filter category" value={group} onChange={e=>setGroup(e.target.value)}>
+            <option value="">All categories</option>
+            {[...new Set(products?.map(p=>p.category))].map(c=><option key={c}>{c}</option>)}
+          </select>
+        </div>
+        <div className="menu-picker">
+          {found.filter(p=>!group||p.category===group).map(p=><button key={p.id} onClick={()=>add(p.id)}>
+            <small>{p.code}</small><span>{p.name}</span><b>{money(p.price_paise)}</b>
+          </button>)}
+          {!found.some(p=>!group||p.category===group)&& <p>{t.noMatch}</p>}
+        </div>
+      </Modal>}
       {history && <Today close={() => show(false)} />}
       {receipt && (
         <Modal
@@ -517,7 +532,7 @@ export function Register({
           }}
         >
           <p className={'notice ' + (receipt.failure ? 'warning' : 'success')} role="status">
-            {receipt.failure ? t.printHelp : t.allCopiesSent}
+            {receipt.failure ? t.printHelp : receipt.pdf ? t.pdfSaved + receipt.pdf : t.allCopiesSent}
           </p>
           <Details b={receipt.bill} />
           {receipt.failure && (

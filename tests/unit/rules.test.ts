@@ -68,7 +68,7 @@ it('respects GST mode and snapshots after later changes, groups tax and escapes 
   const [customer] = copies(bill, settings(c.db))
   expect(customer.html).toContain('&lt;b&gt;Laddu')
   expect(customer.html).toContain('Change 5.00')
-  expect(customer.rows.filter((r) => r.startsWith('CGST'))).toEqual(['CGST 2.50   SGST 2.50'])
+  expect(customer.rows.join(' ')).toMatch(/CGST 2.5%\s+2.50 SGST 2.5%\s+2.50/)
   routes.logout(c, undefined)
   routes.login(c, { secret: options.password })
   routes.saveSettings(c, { ...settings(c.db), inclusive: true })

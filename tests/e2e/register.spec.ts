@@ -22,6 +22,7 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
     await fill('Phone', '1234567890')
     await fill('Admin password', 'LocalTestPass')
     await fill('Confirm password', 'LocalTestPass')
+    await p.getByLabel(/Include vegetarian/).uncheck()
     await button('Create shop').click()
     await button('I saved my key').click()
     await fill('Admin password', 'LocalTestPass')
@@ -94,11 +95,11 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
     ).toBe(true)
     await p.getByRole('button', { name: /Fixture 0/ }).click()
     await fill('Quantity', '0.250')
-    await expect(p.getByRole('button', { name: /Generate Bill/ })).toBeEnabled()
+    await expect(p.getByRole('button', { name: /Save PDF|Save & print/ })).toBeEnabled()
     await p.screenshot({ path: testInfo.outputPath('billing.png') })
     const windowHandle = await app.browserWindow(p)
     await windowHandle.evaluate((w) => w.setSize(1024, 730))
-    await expect(p.getByRole('button', { name: /Generate Bill/ })).toBeInViewport()
+    await expect(p.getByRole('button', { name: /Save PDF|Save & print/ })).toBeInViewport()
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
       true,
     )

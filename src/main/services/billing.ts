@@ -11,6 +11,7 @@ export function quote(db: DB, cart: Cart, old?: Bill) {
   const lookup = db.prepare('SELECT * FROM products WHERE active=1 AND id=? AND ' + hotelOnly)
   const config = settings(db)
   const rates = {
+    exactPaise: old ? !!old.adjustments?.exactPaise : !inclusive,
     discount: old ? (old.adjustments?.discount ?? '0') : (config.discount ?? '0'),
     serviceCharge: old ? (old.adjustments?.serviceCharge ?? '0') : (config.serviceCharge ?? '0'),
     discountPaise: 0,
@@ -26,7 +27,7 @@ export function quote(db: DB, cart: Cart, old?: Bill) {
     if (product.exempt && !rates.exempt.includes(i.id)) rates.exempt.push(i.id)
     return line(product, i.qty, inclusive, rates)
   })
-  return { ...totals(lines, inclusive), adjustments: rates }
+  return { ...totals(lines, inclusive, rates.exactPaise), adjustments: rates }
 }
 export function saveItems(db: DB, key: number, items: Line[]) {
   const insert = db.prepare(

@@ -1,3 +1,4 @@
+import { vegetarian } from '../services/vegetarian'
 import type { Phones } from '../services/phones'
 import * as dining from '../services/dining'
 import { tableLabel } from '../../shared/dining'
@@ -21,6 +22,7 @@ import { authenticate, credentials, password, setup, setupSchema, start } from '
 
 export type Context = printing.PrintContext &
   Session & {
+    openReceipts?: () => Promise<void>
     choose?: (folder: boolean) => Promise<string | undefined>
     phones?: Phones
     seeding?: boolean
@@ -46,6 +48,7 @@ function route<S extends z.ZodTypeAny, R>(
 }
 const none = z.undefined()
 export const routes = {
+  sharingStatus: route('any',none,c=>c.phones?.status()),
   diningSetup: route('admin', none, (c) => ({
     ...c.phones!.info(),
     tables: dining.tableLinks(c.db),
@@ -98,6 +101,11 @@ export const routes = {
     corrections.changeStatus(c.db, u, v.id, v.reason),
   ),
   restore: route('admin', id, (c, u, v) => corrections.changeStatus(c.db, u, v)),
+  openReceipts: route('admin',none,c=>c.openReceipts?.()),
+  output: route('either',none,c=>{
+    const s = settings(c.db)
+    return {pdf: !s.printer || s.printer === 'Microsoft Print to PDF',width:s.width,printer:s.printer}
+  }),
   printers: route('admin', none, (c) => c.printer?.list() ?? Promise.resolve([])),
   testPrint: route('admin', shop.optional(), (c, u, v) => printing.testPrint(c, v)),
   pendingPrints: route('either', none, (c, u) => printing.pending(c, u)),
@@ -120,7 +128,16 @@ export const routes = {
     user: c.user,
     seeding: !!c.seeding && c.user?.role === 'admin',
   })),
-  setup: route('guest', setupSchema, (c, _, v) => setup(c.db, v)),
+  setup: route('guest', setupSchema, (c, _, v) => c.db.transaction(() => {
+    const key = setup(c.db, v)
+    if (v.vegetarian) vegetarian(c.db, c.db.prepare("SELECT id,name,role FROM users WHERE role='admin'").get() as User)
+    return key
+  })()),
+  vegetarian: route('admin', none, (c,u) => {
+    const n = vegetarian(c.db,u)
+    c.phones?.refresh()
+    return n
+  }),
   recover: route(
     'guest',
     z.object({ key: z.string().length(40), password }),

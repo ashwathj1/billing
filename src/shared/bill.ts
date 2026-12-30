@@ -36,6 +36,7 @@ export type Line = Pick<Product, 'name' | 'unit' | 'gst_percent' | 'hsn' | 'kitc
   line_total_paise: number
 }
 export type Adjustments = {
+  exactPaise?: boolean
   discount: string
   serviceCharge: string
   discountPaise: number

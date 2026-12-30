@@ -1,58 +1,32 @@
+import { SharingStore } from './services/sharing'
+import { powerSaveBlocker } from 'electron'
 import { Phones } from './services/phones'
 import { saveRegister } from './export'
-import { printer } from './printer'
+import { printer,openReceipts } from './printer'
 import { daily } from './services/backup'
 import { expire } from './services/session'
 import { en } from '../shared/en'
 import { app, BrowserWindow, ipcMain, dialog } from 'electron'
 import { dirname, join } from 'node:path'
 import { mkdirSync, realpathSync } from 'node:fs'
-import { activationRequired, requestFor, windowsIdentity } from './services/activation'
 import { pathToFileURL } from 'node:url'
 import { open } from './db'
 import { Context, dispatch } from './ipc'
-declare const __ISSUER_PUBLIC_KEY__: string
-const protectedBuild = app.isPackaged || !!__ISSUER_PUBLIC_KEY__
-const folder = dirname(realpathSync.native(process.execPath))
-function activate() {
+if (app.isPackaged) {
   try {
-    const request = requestFor(__ISSUER_PUBLIC_KEY__, windowsIdentity(), folder)
-    while (activationRequired(folder, request, __ISSUER_PUBLIC_KEY__)) {
-      const choice = dialog.showMessageBoxSync({
-        type: 'info',
-        title: en.brand,
-        message: en.activate,
-        detail: en.activationHelp + '\n\n' + folder,
-        buttons: [en.verifyLicense, en.exit],
-        cancelId: 1,
-      })
-      if (choice !== 0) return false
-    }
-    return true
-  } catch {
-    dialog.showErrorBox(en.activate, en.activationFailed + '\n' + en.identityFailed)
-    return false
-  }
-}
-if (protectedBuild) {
-  try {
-    const data = join(folder, 'Data')
+    const data = join(dirname(realpathSync.native(process.execPath)), 'Data')
     mkdirSync(data, { recursive: true })
     app.setPath('userData', data)
   } catch {
-    dialog.showErrorBox(en.brand, en.activationFailed)
+    dialog.showErrorBox(en.brand, en.dataFolderFailed)
     app.exit(1)
   }
 }
-if (!protectedBuild && process.env.STALL_TEST_DIR)
+if (!app.isPackaged && process.env.STALL_TEST_DIR)
   app.setPath('userData', process.env.STALL_TEST_DIR)
 if (!app.requestSingleInstanceLock()) app.quit()
 else
   app.whenReady().then(async () => {
-    if (protectedBuild && !activate()) {
-      app.quit()
-      return
-    }
     const file = join(app.getPath('userData'), 'register.sqlite')
     const c: Context = { db: open(file), saveRegister }
     const ui = join(__dirname, 'ui', 'index.html')
@@ -69,11 +43,20 @@ else
         preload: join(__dirname, 'preload.cjs'),
       },
     })
+    let keepAwake: number | undefined
     c.phones = new Phones(c, join(__dirname, 'phone'), () => {
       if (c.user?.role === 'biller' && !win.isDestroyed()) win.webContents.send('incoming')
+    },new SharingStore(join(app.getPath('userData'),'sharing.bin')),online=>{
+      if(online && keepAwake===undefined) keepAwake=powerSaveBlocker.start('prevent-app-suspension')
+      if(!online && keepAwake!==undefined) {
+        powerSaveBlocker.stop(keepAwake)
+        keepAwake=undefined
+      }
     })
+    if (c.db.prepare("SELECT id FROM users WHERE role='admin'").get()) c.phones.restore()
+    c.openReceipts = openReceipts
     c.printer = printer(win)
-    if (!protectedBuild && process.env.STALL_TEST_DIR)
+    if (!app.isPackaged && process.env.STALL_TEST_DIR && !process.env.STALL_TEST_PDF)
       c.printer = {
         list: async () => ['Test thermal printer'],
         send: async (copy) => {
@@ -81,7 +64,7 @@ else
             throw Error('Test printer offline')
         },
       }
-    c.seeding = !protectedBuild && process.argv.includes('--seed')
+    c.seeding = !app.isPackaged && process.argv.includes('--seed')
     c.choose = async (folder) => {
       const result = await dialog.showOpenDialog(
         win,
@@ -145,7 +128,7 @@ else
     win.on('closed', () => {
       clearInterval(timer)
       clearInterval(backupTimer)
-      c.phones?.stop()
+      c.phones?.shutdown()
       c.db.close()
     })
     app.on('second-instance', () => win.focus())

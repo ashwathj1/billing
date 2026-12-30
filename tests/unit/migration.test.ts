@@ -14,7 +14,7 @@ it('upgrades an existing v1 register without losing its counters', () => {
   old.close()
   const db = open(file)
   try {
-    expect(db.pragma('user_version', { simple: true })).toBe(4)
+    expect(db.pragma('user_version', { simple: true })).toBe(5)
     expect(db.prepare('SELECT last_seq FROM counters').get()).toEqual({
       last_seq: 15,
     })
@@ -40,7 +40,7 @@ it('restores a v1 backup through the v2 migration and clears old pending print j
     )
     old.close()
     restore(c, legacy)
-    expect(c.db.pragma('user_version', { simple: true })).toBe(4)
+    expect(c.db.pragma('user_version', { simple: true })).toBe(5)
     expect(routes.start(c, undefined).setup).toBe(false)
     expect(c.db.prepare('SELECT * FROM print_jobs').all()).toEqual([])
   } finally {

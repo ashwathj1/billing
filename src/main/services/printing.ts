@@ -12,7 +12,7 @@ import { bill } from './billing'
 import { en as t } from '../../shared/en'
 export type Printer = {
   list: () => Promise<string[]>
-  send: (copy: Copy, s: Shop) => Promise<void>
+  send: (copy: Copy, s: Shop) => Promise<void | string>
 }
 type Pending = {
   bill_id: number
@@ -57,14 +57,20 @@ export async function print(c: PrintContext, u: User, b: Bill, duplicate = false
   if (!job || (job.owner !== u.id && u.role !== 'admin')) throw Error(t.noJob)
   c.printing = true
   try {
-    const pages = copies(JSON.parse(job.snapshot_json), settings(c.db), !!job.duplicate)
+    const shop = settings(c.db)
+    const pages = copies(JSON.parse(job.snapshot_json), shop, !!job.duplicate)
+    let pdf = ''
     if (!c.printer) throw Error(t.printFail)
     for (; job.next_copy < pages.length; job.next_copy++) {
-      await c.printer.send(pages[job.next_copy], settings(c.db))
+      const page = pages[job.next_copy]
+      page.fileName = (b.reference || b.bill_no) + '-' + page.title
+      const target = job.next_copy === 1 && shop.kitchenPrinter ? {...shop,printer:shop.kitchenPrinter} : shop
+      const folder = await c.printer.send(page, target)
+      if(folder) pdf = folder
       c.db.prepare('UPDATE print_jobs SET next_copy=? WHERE bill_id=?').run(job.next_copy + 1, b.id)
     }
     c.db.prepare('DELETE FROM print_jobs WHERE bill_id=?').run(b.id)
-    return { bill: b, failure: '' }
+    return { bill: b, failure: '', pdf }
   } catch (e) {
     return {
       bill: b,
@@ -96,7 +102,7 @@ export async function testPrint(c: PrintContext, override?: Shop) {
   if (!c.printer) throw Error(t.printFail)
   c.printing = true
   try {
-    await c.printer.send(
+    return await c.printer.send(
       {
         title: t.test,
         html:

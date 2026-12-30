@@ -31,6 +31,7 @@ export function start(db: DB) {
   }
 }
 export const setupSchema = z.object({
+  vegetarian: z.boolean().optional(),
   password,
   shop: shop.pick({ name: true, address: true, phone: true }),
 })

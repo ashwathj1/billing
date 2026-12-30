@@ -1,3 +1,4 @@
+import { service } from './migrations/005'
 import { dining } from './migrations/004'
 import { en as labels } from '../../shared/en'
 import { salesEntry } from './migrations/003'
@@ -15,7 +16,7 @@ export function open(file: string) {
   return db
 }
 export function migrate(db: DB) {
-  const migrations = [schema, printJobs, salesEntry, dining]
+  const migrations = [schema, printJobs, salesEntry, dining, service]
   const version = Number(db.pragma('user_version', { simple: true }))
   if (version < 0 || version > migrations.length) throw Error(labels.unsupported)
   db.transaction(() => {

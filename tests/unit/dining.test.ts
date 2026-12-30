@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { expect, it, vi } from 'vitest'
 import { admin, item } from './helpers'
 import { routes, dispatch } from '../../src/main/ipc'
-import { menu, submit } from '../../src/main/services/dining'
+import { menu, submit, advance, board } from '../../src/main/services/dining'
 import { settings } from '../../src/main/db'
 import { ticketCopy } from '../../src/print/templates/ticket'
 
@@ -65,5 +65,40 @@ it('checks tables, availability and quantities atomically, deduplicates retries 
   await expect(routes.sendTicket(c, key)).rejects.toThrow()
   expect(send).toHaveBeenCalledTimes(2)
   expect(routes.own(c, undefined)).toEqual([])
+  c.db.close()
+})
+
+it('keeps edited prices and availability on repeat vegetarian imports', () => {
+  const c = admin()
+  expect(routes.vegetarian(c,undefined)).toBe(163)
+  const dish = routes.products(c,undefined)[0]
+  routes.saveProduct(c,{...dish,price_paise:11700,available:0})
+  expect(routes.vegetarian(c,undefined)).toBe(0)
+  expect(menu(c.db).dishes).toHaveLength(162)
+  expect(routes.products(c,undefined)[0].price_paise).toBe(11700)
+  c.db.close()
+})
+
+it('validates customer requests, preserves a retry and separates kitchen and waiter actions', () => {
+  const c=admin()
+  const id=routes.saveProduct(c,{...item,available:1})
+  routes.saveTable(c,{label:'B3',active:true})
+  const req={requestId:randomUUID(),customer:'Devi',tableId:1,service:'Takeaway',lines:[{id,qty:2}]}
+  for(const bad of [{customer:' '},{waiter:'Staff'},{service:'Delivery'},{stage:'Served'},{lines:[{id,qty:1,price:0}]}])
+    expect(()=>submit(c.db,{...req,...bad},true)).toThrow()
+  const order=submit(c.db,req,true)
+  expect(submit(c.db,req,true)).toBe(order)
+  expect(board(c.db)).toHaveLength(1)
+  const first=board(c.db)[0]
+  expect(first).toMatchObject({customer:'Devi',service:'Takeaway',stage:'New',label:'B3'})
+  expect(ticketCopy({...first,ticket:1},58).html).toContain('Takeaway / Devi')
+  expect(()=>advance(c.db,order,'Ready',true)).toThrow()
+  expect(()=>advance(c.db,order,'Preparing',false)).toThrow()
+  advance(c.db,order,'Preparing',true)
+  advance(c.db,order,'Ready',true)
+  expect(()=>advance(c.db,order,'Served',true)).toThrow()
+  advance(c.db,order,'Served',false)
+  expect(board(c.db)).toEqual([])
+  expect(c.db.prepare('SELECT * FROM bills').all()).toEqual([])
   c.db.close()
 })

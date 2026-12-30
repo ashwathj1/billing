@@ -57,3 +57,13 @@ it('uses transactional daily numbers, authentic identity and immutable prices', 
   routes.login(c, { id: other, secret: '0000' })
   expect(routes.own(c, undefined)).toHaveLength(0)
 })
+
+it('adds five percent per component to the base price without rounding away paise',()=>{
+  const p = {...item,id:1,gst_percent:'10',price_paise:10000}
+  expect(totals([line(p,'1',false)],false,true)).toMatchObject({
+    subtotal_paise:10000,cgst_paise:500,sgst_paise:500,total_paise:11000,round_off_paise:0
+  })
+  expect(totals([line({...p,price_paise:1300},'1',false)],false,true)).toMatchObject({
+    cgst_paise:65,sgst_paise:65,total_paise:1430
+  })
+})
