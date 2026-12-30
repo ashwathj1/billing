@@ -26,8 +26,8 @@ export function Logo({ name = t.restaurantName }: { name?: string }) {
   return (
     <div className="flex gap-3 items-center">
       <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden>
-        <rect width="48" height="48" rx="12" fill="#17665a" />
-        <path d="M10 30a14 14 0 0 1 28 0z" fill="#f2cf83" />
+        <rect width="48" height="48" rx="12" fill="#1d1d1f" />
+        <path d="M10 30a14 14 0 0 1 28 0z" fill="#e8e8e9" />
         <path d="M8 34h32M21 12h6m-3 0v4" stroke="white" strokeWidth="3" strokeLinecap="round" />
       </svg>
       <strong className="text-xl">

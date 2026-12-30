@@ -6,7 +6,7 @@ import { en as labels } from '../../shared/en'
 import { backup, restore } from '../services/backup'
 import { expire, Session } from '../services/session'
 import { samplePins, seed } from '../../../seed'
-import { filters, report, registerRows } from '../services/reports'
+import { filters, report, registerRows, monthlyDaily } from '../services/reports'
 import * as corrections from '../services/corrections'
 import { bill } from '../services/billing'
 import { revision, reasons } from '../../shared/bill'
@@ -62,6 +62,7 @@ export const routes = {
     c.phones?.refresh()
   }),
   inbox: route('biller', none, (c) => dining.inbox(c.db)),
+  acceptOrder: route('biller', id, (c,u,v) => dining.accept(c.db,u,v)),
   sendTicket: route('biller', id, (c,u,v) => dining.sendTicket(c,u,v)),
   touch: route('biller', none, (c) => {
     c.lastActive = Date.now()
@@ -87,7 +88,7 @@ export const routes = {
       month: z.string().regex(/^[0-9]{4}-(0[1-9]|1[012])$/),
       format: z.enum(['xlsx', 'pdf']),
     }),
-    (c, u, v) => c.saveRegister!(registerRows(c.db, v.month), v.month, v.format),
+    (c, u, v) => c.saveRegister!(registerRows(c.db, v.month), v.month, v.format, monthlyDaily(c.db, v.month)),
   ),
   find: route('admin', z.string().max(100), (c, u, v) => corrections.find(c.db, v)),
   bill: route('admin', id, (c, u, v) => bill(c.db, v)),

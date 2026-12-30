@@ -8,9 +8,11 @@ import { Rows } from './Bills'
 function Sales({
   title,
   list,
+  showAmounts = true,
 }: {
   title: string
   list: { name: string; sales: number; count: number }[]
+  showAmounts?: boolean
 }) {
   return (
     <div className="card stack">
@@ -20,14 +22,14 @@ function Sales({
           <div>
             {v.name} <small>({v.count})</small>
           </div>
-          <b>{money(v.sales)}</b>
+          {showAmounts && <b>{money(v.sales)}</b>}
         </div>
       ))}
       {!list.length && <p>{t.noSales}</p>}
     </div>
   )
 }
-function Report({ monthly }: { monthly: boolean }) {
+function Report({ monthly, overview = false }: { monthly: boolean; overview?: boolean }) {
   const [period, set] = useState(today().slice(0, monthly ? 7 : 10))
   const [biller, user] = useState(''),
     [payment, pay] = useState(''),
@@ -46,7 +48,10 @@ function Report({ monthly }: { monthly: boolean }) {
   return (
     <section className="stack">
       <div className="row">
-        <h1>{monthly ? t.monthly : t.dashboard}</h1>
+        <div>
+          <h1>{monthly ? t.monthly : t.dashboard}</h1>
+          {!monthly && <p className="page-hint">Select any date to calculate that day’s sales, GST and payment totals.</p>}
+        </div>
         <input
           className="w-auto"
           aria-label={monthly ? t.month : t.date}
@@ -93,23 +98,21 @@ function Report({ monthly }: { monthly: boolean }) {
       {result && totals && (
         <>
           <div className="stats">
-            {[
-              [t.sales, money(totals.sales)],
-              [t.generated, totals.count],
-              [t.tax, money(totals.gst)],
-              [t.voided, totals.voided],
-              [t.edited, totals.edited],
-            ].map(([k, v]) => (
+            {(overview
+              ? [['Customers / bills', totals.count], [t.generated, totals.count], [t.voided, totals.voided], [t.edited, totals.edited], ['Payment activity', result.payments.filter((p) => p.count).length]]
+              : [[t.sales, money(totals.sales)], [t.generated, totals.count], [t.tax, money(totals.gst)], [t.voided, totals.voided], [t.edited, totals.edited]]
+            ).map(([k, v]) => (
               <div className="card" key={k}>
                 <p>{k}</p>
                 <h2>{v}</h2>
               </div>
             ))}
           </div>
-          {!monthly && <h2>{period === today() ? t.todayTitle : t.daily}</h2>}
+          {!monthly && !overview && <h2>{period === today() ? t.todayTitle : t.daily}</h2>}
+          {!monthly && !overview && <div className="notice success daily-summary-note">Daily total for <b>{period}</b> · GST is included in the customer total and shown here for accounting.</div>}
           <div className="fields">
-            <Sales title={t.byMode} list={result.payments} />
-            <Sales title={t.byBiller} list={result.staff.filter((v) => v.count)} />
+            <Sales title={t.byMode} list={result.payments} showAmounts={!overview} />
+            <Sales title={t.byBiller} list={result.staff.filter((v) => v.count)} showAmounts={!overview} />
           </div>
           <details className="card" open={!monthly}>
             <summary>{t.top}</summary>
@@ -119,7 +122,7 @@ function Report({ monthly }: { monthly: boolean }) {
                   {i + 1}. {p.name}
                 </span>
                 {p.qty / 1000} {p.unit}
-                <b>{money(p.sales)}</b>
+                {!overview && <b>{money(p.sales)}</b>}
               </div>
             ))}
           </details>
@@ -153,5 +156,6 @@ function Report({ monthly }: { monthly: boolean }) {
     </section>
   )
 }
-export const Dashboard = () => <Report monthly={false} />
+export const Dashboard = () => <Report monthly={false} overview />
+export const AuditDashboard = () => <Report monthly={false} />
 export const Monthly = () => <Report monthly />

@@ -122,3 +122,15 @@ export function registerRows(db: DB, month: string) {
     ]),
   ]
 }
+
+export function monthlyDaily(db: DB, month: string) {
+  const bills = db.prepare("SELECT * FROM bills WHERE bill_date LIKE ? ORDER BY bill_date,id").all(month + '%') as RecordRow[]
+  const active = bills.filter((b) => b.status !== 'VOIDED')
+  const days = [...new Set(bills.map((b) => b.bill_date))].map((date) => {
+    const list = active.filter((b) => b.bill_date === date)
+    const ids = list.map((b) => b.id)
+    const products = ids.length ? db.prepare(`SELECT name,unit,SUM(CAST(ROUND(CAST(qty AS REAL)*1000) AS INTEGER)) qty_milli, SUM(line_total_paise) sales FROM bill_items WHERE bill_id IN (${ids.map(() => '?').join(',')}) GROUP BY product_id,name,unit ORDER BY name`).all(...ids) as {name:string;unit:string;qty_milli:number;sales:number}[] : []
+    return { date, bills: list.length, sales: list.reduce((s,b)=>s+b.total_paise,0), gst: list.reduce((s,b)=>s+b.cgst_paise+b.sgst_paise,0), products }
+  })
+  return days
+}

@@ -118,14 +118,12 @@ export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: 
     else add(right('ITEM / QTY x PRICE', 'AMOUNT'), 'columns')
     rule()
     for (const item of items) {
-      if (available < 4) {
-        add(item[0])
-        add(item[1] + ' x ' + item[2])
-        add(item[3].padStart(cols))
-      } else if (item[0].length > available) {
-        add(item[0])
-        add(line(['', ...item.slice(1)]))
-      } else add(line(item))
+      // Keep the product name readable on its own line, with the three
+      // numeric columns directly below it like the shop's reference bill.
+      add(item[0])
+      const numericSizes = [sizes[1], sizes[2], sizes[3]]
+      const numeric = item.slice(1).map((v, n) => v.padStart(numericSizes[n])).join(' ')
+      add(numeric.padStart(cols))
     }
     rule()
     const qtyLabel = (totalQty ? totalQty + ' ' : '') + (b.inclusive ? 'TOTAL' : 'SUBTOTAL')
@@ -187,7 +185,8 @@ export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: 
     'mm;color:#000;font:' +
     (kitchen ? 'bold 14pt' : width === 58 ? '7pt' : '7.25pt') +
     '/1.32 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}' +
-    'div{break-inside:avoid}.shop,.heading,.center{text-align:center}.shop{font:bold 10pt/1.15 Arial,sans-serif;letter-spacing:.25pt;margin-bottom:1mm}.heading,.columns{font-weight:bold}.heading{margin:1.5mm 0}.grand{font:bold 12pt monospace;text-align:right;white-space:normal}.rule,.short{line-height:1}.food{border-top:1px dashed;padding-top:2mm;margin-top:2mm}.note{font-size:10pt}</style>' +
+    'div{break-inside:avoid}.shop,.heading,.center{text-align:center}.shop{font:bold 10pt/1.15 Arial,sans-serif;letter-spacing:.25pt;margin-bottom:1mm}.heading,.columns{font-weight:bold}.heading{margin:1.5mm 0}.grand{font:bold 12pt monospace;text-align:right;white-space:normal}.rule,.short{line-height:1}.food{border-top:1px dashed;padding-top:2mm;margin-top:2mm}.note{font-size:10pt}.watermark{position:fixed;top:45%;right:0;max-width:24mm;text-align:center;font:bold 12pt Arial,sans-serif;opacity:.09;transform:rotate(-90deg);z-index:-1;overflow-wrap:anywhere}</style>' +
+    (kitchen ? '' : '<div class="watermark">' + escapeHtml(s.name) + '</div>') +
     htmlRows.join('')
   const raw = Buffer.concat([
     Buffer.from([27, 64]),
