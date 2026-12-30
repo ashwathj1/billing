@@ -113,15 +113,7 @@ export const en = {
   working: 'Please wait…',
   noProducts: 'No products yet. Ask the admin to add products before billing.',
   connectionHint: 'Works offline · Data saved on this computer',
-  activate: 'Activate Sweet Stall Billing',
-  activationHelp:
-    'This PC and folder need approval. Send activation-request.txt to the software owner. Place the returned SweetStall.lic beside the app, then choose Check license.',
-  identityFailed:
-    'Cannot identify this Windows computer. Check that Windows management services are available and use a local folder.',
-  activationFailed:
-    'Unable to verify the license. Use the original application folder and check write access. Contact the software owner if the issue continues.',
-  verifyLicense: 'Check license',
-  exit: 'Exit',
+  dataFolderFailed: 'Unable to open the Data folder. Check write access to the application folder.',
   unsupported: 'Unsupported database version',
   denied: 'Access denied',
   failed: 'Operation failed',
