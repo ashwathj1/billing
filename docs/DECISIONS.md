@@ -62,3 +62,6 @@ Schema 6 inspects the actual version-5 columns and adds the missing fields from 
 
 ## Annual numbering and inclusive GST
 New sales always extract GST from the menu price. The default sample rate is 5 percent. Migration 7 updates only 10-percent products still marked HSN REVIEW and enables inclusive shop pricing. Saved bill snapshots retain their original tax mode. Annual counters use a four-digit year key alongside legacy daily counter keys, so backup counter protection applies to both. Numbers use the last two year digits followed by a minimum four-digit sequence, growing beyond 9999. Inclusive final rounding retains the existing nearest-rupee rule.
+
+## Table settlement
+Guest acceptance and rejection are cashier actions. Pending and rejected requests cannot enter the kitchen board or print KOTs. Preparation stages are audited. Table checkout loads every accepted unbilled order and requires the same order IDs and quantities when saving. A changed table must be reloaded. Claims and bill insertion share one transaction. Voiding a bill keeps the orders claimed, preventing accidental duplicate payment.

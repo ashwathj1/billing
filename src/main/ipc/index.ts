@@ -62,7 +62,9 @@ export const routes = {
     c.phones?.refresh()
   }),
   inbox: route('biller', none, (c) => dining.inbox(c.db)),
-  acceptOrder: route('biller', id, (c,u,v) => dining.accept(c.db,u,v)),
+  tableCart: route('biller', id, (c,u,id) => dining.tableCart(c.db,id)),
+  rejectOrder: route('biller', z.object({id,reason:z.string().trim().min(1).max(250)}), (c,u,v) => { dining.reject(c.db,u,v.id,v.reason); c.phones?.refresh() }),
+  acceptOrder: route('biller', id, (c,u,v) => { dining.accept(c.db,u,v); c.phones?.refresh() }),
   sendTicket: route('biller', id, (c,u,v) => dining.sendTicket(c,u,v)),
   touch: route('biller', none, (c) => {
     c.lastActive = Date.now()

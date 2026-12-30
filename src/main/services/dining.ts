@@ -88,7 +88,7 @@ export function submit(db: DB, input: unknown, guest = false) {
     .immediate()
 }
 
-const selectOrders = `SELECT o.id,t.label,o.waiter,o.customer,o.service,o.stage,o.source,o.status,o.created_at,k.id ticket,k.sent_at
+const selectOrders = `SELECT o.id,o.table_id,o.bill_id,t.label,o.waiter,o.customer,o.service,o.stage,o.source,o.status,o.created_at,k.id ticket,k.sent_at
   FROM dining_orders o JOIN dining_tables t ON o.table_id=t.id
   LEFT JOIN kitchen_tickets k ON k.order_id=o.id`
 
@@ -99,16 +99,20 @@ function withLines(db: DB, row: Omit<DiningOrder, 'lines'>): DiningOrder {
   return { ...row, lines }
 }
 export function board(db: DB) {
-  const rows = db.prepare(selectOrders + " WHERE o.stage <> 'Served' ORDER BY o.id").all() as Omit<DiningOrder, 'lines'>[]
+  const rows = db.prepare(selectOrders + " WHERE o.stage <> 'Served' AND o.status NOT IN ('PENDING','REJECTED') ORDER BY o.id").all() as Omit<DiningOrder, 'lines'>[]
   return rows.map(row => withLines(db, row))
 }
 
 export function advance(db: DB, id: number, stage: string, kitchen: boolean) {
+  return db.transaction(() => {
   const from = kitchen ? (stage === 'Preparing' ? 'New' : stage === 'Ready' ? 'Preparing' : null)
     : stage === 'Served' ? 'Ready' : null
   if (!from || !Number.isSafeInteger(id) ||
-      !db.prepare('UPDATE dining_orders SET stage=? WHERE id=? AND stage=?').run(stage,id,from).changes)
+      !db.prepare("UPDATE dining_orders SET stage=? WHERE id=? AND stage=? AND status NOT IN ('PENDING','REJECTED')").run(stage,id,from).changes)
     throw Error('Refresh the order list.')
+  if(stage==='Ready' || stage==='Served') db.prepare('UPDATE dining_orders SET status=? WHERE id=?').run(stage.toUpperCase(),id)
+  db.prepare('INSERT INTO activity_log(at,user_name,action,entity,entity_id,new_json) VALUES(?,?,?,?,?,?)').run(now(),kitchen ? 'Kitchen' : 'Service','ORDER_STAGE','order',id,JSON.stringify({stage}))
+  })()
 }
 
 export function inbox(db: DB) {
@@ -119,9 +123,27 @@ export function inbox(db: DB) {
 }
 
 export function accept(db: DB, user: User, id: number) {
+  return db.transaction(() => {
   const result = db.prepare("UPDATE dining_orders SET status='ACCEPTED',handled_by=?,handled_at=? WHERE id=? AND status='PENDING'").run(user.id, now(), id)
   if (!result.changes) throw Error(t.noJob)
   log(db, user, 'ORDER_ACCEPTED', 'order', id, { status: 'PENDING' }, { status: 'ACCEPTED' })
+  })()
+}
+
+export function reject(db: DB, user: User, id: number, reason: string) {
+  db.transaction(() => {
+    const result = db.prepare("UPDATE dining_orders SET status='REJECTED',handled_by=?,handled_at=? WHERE id=? AND status='PENDING'").run(user.id, now(), id)
+    if (!result.changes) throw Error(t.noJob)
+    log(db,user,'ORDER_REJECTED','order',id,{status:'PENDING'},{status:'REJECTED'},reason)
+  })()
+}
+
+export function tableCart(db: DB, tableId: number) {
+  const orders = db.prepare("SELECT id FROM dining_orders WHERE table_id=? AND bill_id IS NULL AND status NOT IN ('PENDING','REJECTED') ORDER BY id").all(tableId) as {id:number}[]
+  if (!orders.length) throw Error('No accepted unbilled orders for this table.')
+  const table = db.prepare('SELECT label FROM dining_tables WHERE id=?').get(tableId) as {label:string}
+  const items = db.prepare("SELECT l.product_id id, CAST(SUM(l.qty) AS TEXT) qty FROM dining_lines l JOIN dining_orders o ON o.id=l.order_id WHERE o.table_id=? AND o.bill_id IS NULL AND o.status NOT IN ('PENDING','REJECTED') GROUP BY l.product_id ORDER BY l.product_id").all(tableId) as {id:number;qty:string}[]
+  return {tableId,label:table.label,orderIds:orders.map(o=>o.id),items}
 }
 
 export async function sendTicket(c: PrintContext, user: User, id: number) {
@@ -130,9 +152,9 @@ export async function sendTicket(c: PrintContext, user: User, id: number) {
   const order = db.transaction(() => {
     db.prepare(
       `INSERT INTO kitchen_tickets(order_id,cashier_id,created_at)
-      SELECT id,?,? FROM dining_orders WHERE id=? ON CONFLICT(order_id) DO NOTHING`,
+      SELECT id,?,? FROM dining_orders WHERE id=? AND status NOT IN ('PENDING','REJECTED') ON CONFLICT(order_id) DO NOTHING`,
     ).run(user.id, now(), id)
-    const row = db.prepare(selectOrders + ' WHERE o.id=? AND k.sent_at IS NULL').get(id) as
+    const row = db.prepare(selectOrders + " WHERE o.id=? AND k.sent_at IS NULL AND o.status NOT IN ('PENDING','REJECTED')").get(id) as
       | Omit<DiningOrder, 'lines'>
       | undefined
     if (!row) throw Error(t.noJob)

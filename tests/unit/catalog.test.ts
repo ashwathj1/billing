@@ -12,7 +12,7 @@ it('denies all admin handlers directly', () => {
         'logout',
         'create',
         'own',
-        'inbox', 'acceptOrder',
+        'inbox', 'acceptOrder', 'rejectOrder', 'tableCart',
         'sendTicket',
         'quote',
         'retry',

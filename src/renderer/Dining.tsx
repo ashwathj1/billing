@@ -275,8 +275,10 @@ export function Inbox() {
                     {l.kitchen_note && <p>{l.kitchen_note}</p>}
                   </div>
                 ))}
+                {o.status === 'PENDING' && <button onClick={async()=>{ const reason=prompt('Reason for rejection'); if(reason) try { await call('rejectOrder',{id:o.id,reason}); reload() } catch(e){fail(message(e))} }}>Reject order</button>}
+                {!o.bill_id && !['PENDING','REJECTED'].includes(o.status) && <button onClick={()=>{show(false);window.dispatchEvent(new CustomEvent('load-table',{detail:o.table_id}))}}>Load table into bill</button>}
                 {o.status === 'PENDING' && (
-                  <button className="primary" onClick={async () => { await call('acceptOrder', o.id); reload() }}>Accept customer order</button>
+                  <button className="primary" onClick={async () => { try { await call('acceptOrder', o.id); reload() } catch(e) { fail(message(e)) } }}>Accept customer order</button>
                 )}
                 {o.sent_at ? (
                   <b className="flex gap-2 text-wine">
@@ -284,7 +286,7 @@ export function Inbox() {
                     Ticket issued · {o.sent_at.slice(11, 16)}
                   </b>
                 ) : (
-                  <button disabled={!!printing || o.status === 'PENDING'} className="primary" onClick={() => send(o.id)}>
+                  <button disabled={!!printing || ['PENDING','REJECTED'].includes(o.status)} className="primary" onClick={() => send(o.id)}>
                     <Printer />
                     {printing === o.id ? t.printing : o.ticket ? t.retry : t.sendKitchen}
                   </button>

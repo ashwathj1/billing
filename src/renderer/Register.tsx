@@ -139,6 +139,15 @@ export function Register({
   user: number
   dirty: React.MutableRefObject<boolean>
 }) {
+  const [linked, link] = useState<{tableId:number;orderIds:number[]}>()
+  useEffect(() => {
+    const load = async (event: Event) => {
+      if (dirty.current && !confirm(t.discard)) return
+      try { const loaded = await call('tableCart', (event as CustomEvent<number>).detail); set(loaded.items); link(loaded); update({...initial,table:loaded.label}); } catch(e) { fail(message(e)) }
+    }
+    window.addEventListener('load-table',load)
+    return () => window.removeEventListener('load-table',load)
+  }, [])
   const [order, update] = useState<Order>(() => drafts.get(user)?.order ?? initial)
   const [output] = useLoad(()=>call('output'))
   const [reference, refreshRef] = useLoad(() => call('nextReference'))
@@ -205,7 +214,7 @@ export function Register({
     lock.current = true
     wait(true)
     try {
-      saved(await call('create', { items: cart, payment, received: cash, order }))
+      saved(await call('create', { items: cart, payment, received: cash, order, tableId:linked?.tableId, orderIds:linked?.orderIds }))
       drafts.delete(user)
       reset(true)
       refreshRef()

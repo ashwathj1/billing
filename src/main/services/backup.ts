@@ -42,7 +42,7 @@ function validate(db: DB, source: string, tmp: string) {
       "SELECT name,sql FROM sqlite_master WHERE type IN ('table','trigger','index') AND name NOT LIKE 'sqlite_%' ORDER BY name"
     if (
       other.pragma('integrity_check', { simple: true }) !== 'ok' ||
-      ![1, 2, 3, 4, 5, 6, 7].includes(Number(other.pragma('user_version', { simple: true }))) ||
+      ![1, 2, 3, 4, 5, 6, 7, 8].includes(Number(other.pragma('user_version', { simple: true }))) ||
       (other.pragma('foreign_key_check') as unknown[]).length ||
       !other.prepare("SELECT id FROM users WHERE role='admin'").get() ||
       !setting(other, 'recovery')
