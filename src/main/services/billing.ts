@@ -1,4 +1,5 @@
 import { hotelOnly } from './catalog'
+import { tableCart } from './dining'
 import { en as labels } from '../../shared/en'
 import { z } from 'zod'
 import { DB, settings } from '../db'
@@ -66,7 +67,13 @@ export function create(db: DB, user: User, v: z.infer<typeof checkout>) {
     .transaction(() => {
       const at = now(),
         date = at.slice(0, 10)
-      const q = quote(db, v.items)
+      const loaded = v.tableId ? tableCart(db,v.tableId) : undefined
+      if (loaded && JSON.stringify(loaded.orderIds) !== JSON.stringify(v.orderIds)) throw Error('Table orders changed. Load the table again.')
+      if (loaded) {
+        const sorted = [...v.items].sort((a,b)=>a.id-b.id)
+        if (JSON.stringify(sorted) !== JSON.stringify(loaded.items)) throw Error('Table quantities changed. Load the table again.')
+      }
+      const q = quote(db, loaded?.items ?? v.items)
       const received = v.received ?? q.total_paise
       if (received < q.total_paise) throw Error(labels.insufficient)
       const counter = db
@@ -107,6 +114,12 @@ export function create(db: DB, user: User, v: z.infer<typeof checkout>) {
         )
       }
       saveItems(db, Number(key.lastInsertRowid), q.items)
+      if (loaded) {
+        const claim = db.prepare('UPDATE dining_orders SET bill_id=? WHERE id=? AND bill_id IS NULL')
+        for (const id of loaded.orderIds) {
+          if (claim.run(key.lastInsertRowid,id).changes !== 1) throw Error('Order already billed.')
+        }
+      }
       return bill(db, Number(key.lastInsertRowid))
     })
     .immediate()

@@ -88,6 +88,11 @@ it('validates customer requests, preserves a retry and separates kitchen and wai
     expect(()=>submit(c.db,{...req,...bad},true)).toThrow()
   const order=submit(c.db,req,true)
   expect(submit(c.db,req,true)).toBe(order)
+  expect(board(c.db)).toHaveLength(0)
+  const cashier=routes.saveStaff(c,{name:'Accepting cashier',pin:'1234',active:true})
+  routes.logout(c,undefined)
+  routes.login(c,{id:cashier,secret:'1234'})
+  routes.acceptOrder(c,order)
   expect(board(c.db)).toHaveLength(1)
   const first=board(c.db)[0]
   expect(first).toMatchObject({customer:'Devi',service:'Takeaway',stage:'New',label:'B3'})

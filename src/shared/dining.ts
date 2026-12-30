@@ -36,6 +36,8 @@ export type Menu = { name: string; dishes: Dish[]; inclusive: boolean; discount:
 export type DiningOrder = {
   id: number
   label: string
+  table_id: number
+  bill_id: number | null
   customer: string
   service: 'Dine-in' | 'Takeaway'
   stage: 'New' | 'Preparing' | 'Ready' | 'Served'

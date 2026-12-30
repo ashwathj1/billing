@@ -1,4 +1,5 @@
-import {line, totals, splitLabel} from '../shared/pricing'
+import {splitLabel} from '../shared/pricing'
+import type { Quote } from '../shared/bill'
 import { Board } from './Board'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -104,14 +105,13 @@ function Phone() {
   }, [chosen, current])
   const dishes = menu?.dishes ?? []
   const selected = dishes.filter((d) => cart[d.id])
-  const quote = (() => {
-    if (!menu || !selected.length || selected.length > 100) return
-    const rates = {discount:menu.discount, serviceCharge:menu.serviceCharge, discountPaise:0, servicePaise:0, exempt:selected.filter(d=>d.exempt).map(d=>d.id)}
-    try {
-      const items=selected.map(d=>line({...d,hsn:'',kitchen_note:''},String(cart[d.id]),menu.inclusive,rates))
-      return {...totals(items,menu.inclusive,!menu.inclusive),rates}
-    } catch { return }
-  })()
+  const [quote, setQuote] = useState<Quote>()
+  useEffect(()=>{
+    const controller=new AbortController()
+    setQuote(undefined)
+    if(selected.length) void fetch('/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(selected.map(d=>({id:d.id,qty:String(cart[d.id])}))),signal:controller.signal}).then(async r=>{if(!r.ok) throw Error('Items changed. Refresh the menu.');setQuote(await r.json())}).catch(e=>{if(!controller.signal.aborted) fail(String(e))})
+    return ()=>controller.abort()
+  },[cart,menu])
   const rateLabel = splitLabel(selected)
   const stale =
     Object.values(cart).filter(Boolean).length !== selected.length || (!!chosen && !current)
@@ -291,8 +291,8 @@ function Phone() {
             <footer>
               {quote ? <div className="phone-total">
                 {review && <>
-                  {quote.rates.discountPaise > 0 && <div>Discount <b>-{money(quote.rates.discountPaise)}</b></div>}
-                  {quote.rates.servicePaise > 0 && <div>Service charge <b>{money(quote.rates.servicePaise)}</b></div>}
+                  {(quote.adjustments?.discountPaise ?? 0) > 0 && <div>Discount <b>-{money((quote.adjustments?.discountPaise ?? 0))}</b></div>}
+                  {(quote.adjustments?.servicePaise ?? 0) > 0 && <div>Service charge <b>{money((quote.adjustments?.servicePaise ?? 0))}</b></div>}
                   <div>Taxable amount <b>{money(quote.subtotal_paise)}</b></div>
                   <div>CGST{rateLabel} <b>{money(quote.cgst_paise)}</b></div>
                   <div>SGST{rateLabel} <b>{money(quote.sgst_paise)}</b></div>

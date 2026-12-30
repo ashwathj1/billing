@@ -20,6 +20,8 @@ export type Order = z.infer<typeof orderSchema>
 export const checkout = z
   .object({
     order: orderSchema.optional(),
+    tableId: id.optional(),
+    orderIds: z.array(id).min(1).optional(),
     items: cart,
     payment: z.enum(payments),
     received: z.number().int().min(0).max(999999999999).optional(),

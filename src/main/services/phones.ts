@@ -1,3 +1,5 @@
+import { quote } from './billing'
+import { cart } from '../../shared/bill'
 import { networkId, SharingStore, Connection } from './sharing'
 import { networkInterfaces } from 'node:os'
 import { randomBytes } from 'node:crypto'
@@ -226,6 +228,12 @@ export class Phones {
         )
         .get('table-qr-' + match[1]) as { id: number; label: string } | undefined)
     if (match && !table) return res.writeHead(404).end(t.tableUnavailable)
+    if (method === 'POST' && url === '/quote') {
+      const items=cart.parse(await body(req))
+      const available=new Set(menu(this.context.db).dishes.map(d=>d.id))
+      if(items.some(i=>!available.has(i.id))) throw Error(t.unavailable)
+      return json(quote(this.context.db,items))
+    }
     if (method === 'GET') {
       if (url === '/' || url === '/kitchen' || url === '/waiter' || (match && !match[2]))
         return res

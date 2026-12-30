@@ -21,7 +21,7 @@ it.each(['stage', 'acceptance'])('upgrades the %s version-5 layout without losin
     if (layout === 'stage') db.exec("UPDATE dining_orders SET stage='Ready',customer='Guest'")
     else db.exec("UPDATE dining_orders SET status='READY',source='customer'")
     migrate(db)
-    expect(db.pragma('user_version', { simple: true })).toBe(7)
+    expect(db.pragma('user_version', { simple: true })).toBe(8)
     expect(db.prepare('SELECT request_id,stage,status,source FROM dining_orders').get()).toEqual({request_id:'retained',stage:'Ready',status:'READY',source:'customer'})
     migrate(db)
     expect(db.prepare('SELECT COUNT(*) n FROM dining_orders').get()).toEqual({n:1})
@@ -36,7 +36,7 @@ it('upgrades an existing v1 register without losing its counters', () => {
   old.close()
   const db = open(file)
   try {
-    expect(db.pragma('user_version', { simple: true })).toBe(7)
+    expect(db.pragma('user_version', { simple: true })).toBe(8)
     expect(db.prepare('SELECT last_seq FROM counters').get()).toEqual({
       last_seq: 15,
     })
@@ -62,7 +62,7 @@ it('restores a v1 backup through the v2 migration and clears old pending print j
     )
     old.close()
     restore(c, legacy)
-    expect(c.db.pragma('user_version', { simple: true })).toBe(7)
+    expect(c.db.pragma('user_version', { simple: true })).toBe(8)
     expect(routes.start(c, undefined).setup).toBe(false)
     expect(c.db.prepare('SELECT * FROM print_jobs').all()).toEqual([])
   } finally {
