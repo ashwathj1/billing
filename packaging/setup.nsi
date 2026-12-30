@@ -10,12 +10,12 @@ SetCompressor /SOLID lzma
 
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Set up Sweet Stall Billing"
-!define MUI_WELCOMEPAGE_TEXT "Setup checks Register.zip and extracts the app beside Setup.exe. Keep the new folder here after activation.$\r$\n$\r$\nChoose Install to begin. You can run the register offline."
+!define MUI_WELCOMEPAGE_TEXT "Setup checks Register.zip and extracts the app beside Setup.exe.$\r$\n$\r$\nChoose Install to begin. You can run the register offline."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Sweet Stall Billing.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Open Sweet Stall Billing"
-!define MUI_FINISHPAGE_TEXT "The register is ready to open. Approve this PC and folder once before entering the shop details."
+!define MUI_FINISHPAGE_TEXT "The register is ready to open. On first launch, enter the shop details and create the admin password."
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_LANGUAGE "English"
 

@@ -36,6 +36,8 @@ try {
         $dst = (Get-FileHash -LiteralPath (Join-Path $app $file)).Hash
         if ($src -ne $dst) { throw "Extraction mismatch for $file" }
     }
+    node (Join-Path $PSScriptRoot 'check-startup.mjs') $app
+    if ($LASTEXITCODE -ne 0) { throw 'Packaged first launch failed' }
     $marker = Join-Path $app 'existing.txt'
     Set-Content -LiteralPath $marker -Value 'preserve'
     Invoke-SetupCheck $false
