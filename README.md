@@ -10,7 +10,7 @@ Run `npm install` and `npm run dev` for this source version. Existing packaged r
 
 For this workspace, the ready-to-run setup files are in **`W:\billing-software`**. A build also places `Setup.exe` and `Register.zip` in this source folder and creates `dist/SweetStallBilling-Portable-1.3.0.zip` for distribution.
 
-The packaged release uses offline activation. Give the software owner the generated `activation-request.txt`; put the returned `SweetStall.lic` beside the application and choose **Check license**. Complete shop setup and keep the recovery key safe. The source/development app does not require activation.
+Open the register to complete shop setup and store the admin recovery key safely.
 
 ## Small thermal printer (58 mm)
 
@@ -53,7 +53,7 @@ If your terminal has `ELECTRON_RUN_AS_NODE=1`, remove that variable before launc
 - Actual Electron PDF rendering checks all three receipt types at both 58 mm and 80 mm. Screenshots also check the billing UI at 1024 × 730.
 - These checks do **not** certify physical thermal-printer output or paper cutting. Verify Test Print and a three-copy sale on your shop printer before live billing.
 
-See [User guide](docs/USER_GUIDE.md), [Setup and activation](docs/SETUP.md), and [Implementation decisions](docs/DECISIONS.md).
+See [User guide](docs/USER_GUIDE.md), [Portable setup](docs/SETUP.md), and [Implementation decisions](docs/DECISIONS.md).
 
 ## Receipt layout
 

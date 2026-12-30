@@ -1,6 +1,6 @@
 # Hotel restaurant POS
 
-For first use, follow the [portable setup and activation guide](SETUP.md). Afterwards, open **Sweet Stall Billing.exe** in the application folder. Keep the app and its Data folder together.
+For first use, follow the [portable setup guide](SETUP.md). Afterwards, open **Sweet Stall Billing.exe** in the application folder. Keep the app and its Data folder together.
 
 ## Biller
 
