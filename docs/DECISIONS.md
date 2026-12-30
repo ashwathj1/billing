@@ -4,8 +4,7 @@
 
 - The later request for an extract-and-run ZIP supersedes the installed desktop shortcut and installer output in AGENTS.md. Electron Builder packages the Windows x64 directory. A small NSIS setup checks the companion ZIP against a built-in SHA-256 digest, extracts to a staging folder and moves it into place. The app lives beside Setup. There is no system-wide registration, elevated setup or uninstaller.
 - The packaged app stores the register in its own Data subfolder. Existing app directories are never merged or replaced. Use backup and restore to migrate sales.
-- A release requires offline approval for one Windows installation, computer UUID and canonical application folder. The activation request contains a hash of these values and the publisher's public key. Only the publisher holds the Ed25519 signing key. The bundled main process verifies the signature before database access. The software owner controls how many requests are approved.
-- This discourages ordinary copying. It cannot prevent copying files, reading a copied SQLite database, modifying the client or cloning a machine identity. It cannot deactivate a previous offline copy remotely. No online licensing service is used.
+- Each distributed copy opens offline on any supported Windows PC. A new register starts at shop setup and an existing register opens at staff sign-in.
 
 ## Register behavior
 
