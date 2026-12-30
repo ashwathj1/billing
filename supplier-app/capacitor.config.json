@@ -1,0 +1,6 @@
+{
+  "appId": "in.sweetstall.supplier",
+  "appName": "Restaurant Supplier",
+  "webDir": "dist",
+  "server": { "cleartext": true, "allowNavigation": ["192.168.*.*", "10.*.*.*", "172.*.*.*"] }
+}

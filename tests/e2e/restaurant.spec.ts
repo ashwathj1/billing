@@ -70,10 +70,11 @@ test('restaurant keyboard sale, code lookup, KOT and bill search', async ({}, in
     await expect(p.locator('.settle strong')).toHaveText('₹8470.00')
     await p.screenshot({ path: info.outputPath('restaurant.png') })
     await p.keyboard.press('F12')
-    await expect(p.getByRole('dialog')).toContainText('G000001')
+    const number=(await p.evaluate(()=>window.stall.call('own')))[0].bill_no
+    await expect(p.getByRole('dialog')).toContainText(number)
     await p.getByRole('dialog').getByRole('button', { name: 'New bill' }).click()
     await p.keyboard.press('F6')
-    await p.getByPlaceholder('Search bill number').fill('G000001')
+    await p.getByPlaceholder('Search bill number').fill(number)
     await expect(p.locator('summary')).toContainText('8470.00')
     const bills = await p.evaluate(() => window.stall.call('own'))
     expect(bills).toHaveLength(1)

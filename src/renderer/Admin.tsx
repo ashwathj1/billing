@@ -248,6 +248,9 @@ export function Products() {
 
 function readSettings(v: Record<string, string>): Shop {
   return {
+    autoStart: !!v.autoStart,
+    wifiSsid: v.wifiSsid || '',
+    wifiPassword: v.wifiPassword || '',
     name: v.name,
     address: v.address,
     phone: v.phone,
@@ -289,6 +292,9 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
         }}
       >
         <section className="card settings-section">
+          <label><input name="autoStart" type="checkbox" defaultChecked={s.autoStart !== false}/>Start at Windows login</label>
+          <Field name="wifiSsid" label="Shop Wi-Fi name" defaultValue={s.wifiSsid}/>
+          <Field name="wifiPassword" label="Shop Wi-Fi password" type="password" defaultValue={s.wifiPassword}/>
           <h2>
             <Store />
             {t.shopDetails}

@@ -172,7 +172,7 @@ test('failed printing survives restart and all six receipt layouts render at the
   }
 })
 
-test('real PDF destination saves the fixed price and both additional tax amounts',async({},info)=>{
+test('real PDF destination saves inclusive price and both extracted tax amounts',async({},info)=>{
   const dir=mkdtempSync(join(tmpdir(),'pos-output-'))
   const app=await electron.launch({args:['.'],env:{...process.env,STALL_TEST_DIR:dir,STALL_TEST_PDF:'1'}})
   try {
@@ -198,13 +198,13 @@ test('real PDF destination saves the fixed price and both additional tax amounts
       await search.fill(name)
       await search.press('Enter')
     }
-    await expect(p.locator('.settle strong')).toContainText('110.00')
-    await expect(p.locator('.breakdown')).toContainText('CGST 5%')
+    await expect(p.locator('.settle strong')).toContainText('100.00')
+    await expect(p.locator('.breakdown')).toContainText('CGST 2.5%')
     await p.screenshot({path:info.outputPath('sales.png')})
     await p.getByRole('button',{name:/Save PDF/}).click()
     await expect(p.getByRole('dialog')).toContainText('PDF output saved')
     const [b]=await p.evaluate(()=>window.stall.call('own'))
-    expect(b).toMatchObject({subtotal_paise:10000,cgst_paise:500,sgst_paise:500,total_paise:11000})
+    expect(b).toMatchObject({subtotal_paise:9524,cgst_paise:239,sgst_paise:237,total_paise:10000})
     const folder=join(dir,'Receipts')
     const files=readdirSync(folder)
     expect(files).toHaveLength(4)

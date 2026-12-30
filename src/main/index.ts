@@ -10,7 +10,7 @@ import { app, BrowserWindow, ipcMain, dialog } from 'electron'
 import { dirname, join } from 'node:path'
 import { mkdirSync, realpathSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { open } from './db'
+import { open, settings } from './db'
 import { Context, dispatch } from './ipc'
 if (app.isPackaged) {
   try {
@@ -29,6 +29,10 @@ else
   app.whenReady().then(async () => {
     const file = join(app.getPath('userData'), 'register.sqlite')
     const c: Context = { db: open(file), saveRegister }
+    function startupPreference() {
+      if (app.isPackaged) app.setLoginItemSettings({openAtLogin:settings(c.db).autoStart !== false,path:process.execPath})
+    }
+    if (c.db.prepare("SELECT id FROM users WHERE role='admin'").get()) startupPreference()
     const ui = join(__dirname, 'ui', 'index.html')
     const win = new BrowserWindow({
       width: 1420,
@@ -108,7 +112,7 @@ else
       try {
         if (expire(c)) win.webContents.send('locked')
         const value = await dispatch(c, method, input)
-        if (method === 'saveSettings') maintain()
+        if (method === 'saveSettings' || method === 'setup') { maintain(); startupPreference() }
         return { value }
       } catch (err) {
         const message = err instanceof Error ? err.message : en.failed

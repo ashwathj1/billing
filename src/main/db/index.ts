@@ -1,3 +1,4 @@
+import { suppliers } from './migrations/009'
 import { orderBilling } from './migrations/008'
 import { inclusiveMenu } from './migrations/007'
 import { service } from './migrations/005'
@@ -21,12 +22,13 @@ export function open(file: string) {
 export function migrate(db: DB) {
   const migrations = [schema, printJobs, salesEntry, dining, service]
   const version = Number(db.pragma('user_version', { simple: true }))
-  if (version < 0 || version > 8) throw Error(labels.unsupported)
+  if (version < 0 || version > 9) throw Error(labels.unsupported)
   db.transaction(() => {
     for (const sql of migrations.slice(version)) db.exec(sql)
     if (version < 6) unifyDining(db)
     if (version < 7) db.exec(inclusiveMenu)
     if (version < 8) db.exec(orderBilling)
+    if (version < 9) db.exec(suppliers)
   })()
 }
 export function setting(db: DB, key: string) {

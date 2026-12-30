@@ -1,3 +1,4 @@
+import { Suppliers } from './Suppliers'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, ChefHat, Plus, Printer, Wifi, WifiOff } from 'lucide-react'
 import QRCode from 'qrcode'
@@ -37,10 +38,12 @@ export function Dining() {
   const table = active.find((x) => x.id === selected) ?? active[0]
   const tableUrl = data.url + (table?.path ?? '')
   const local = data.url.startsWith('http://127.')
+  const wifiEscape=(v:string)=>v.replace(/[\\;,:"]/g, character => '\\'+character)
+  const wifiQr='WIFI:T:WPA;S:'+wifiEscape(data.wifi.ssid)+';P:'+wifiEscape(data.wifi.password)+';;'
   return (
     <section className="stack">
       <div>
-        <h1>{t.dining}</h1>
+        <h1>{t.dining}</h1><Suppliers/>
         <p className="page-hint">{t.diningHint}</p>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -81,6 +84,7 @@ export function Dining() {
               {(staff || table) && (
                 <Code url={staff ? data.waiter : tableUrl} label={staff ? t.staffQr : t.guestQr} />
               )}
+              {!staff && data.wifi.ssid && <div><p>Join {data.wifi.ssid}</p><Code url={wifiQr} label="Join shop Wi-Fi"/></div>}
               {staff && (
                 <label>
                   {t.waiterLink}
@@ -94,16 +98,18 @@ export function Dining() {
                       const canvas = document.createElement('canvas')
                       await QRCode.toCanvas(canvas, tableUrl, { width: 640, margin: 4 })
                       const sheet = document.createElement('canvas')
-                      sheet.width = 640
+                      sheet.width = data.wifi.ssid ? 1280 : 640
                       sheet.height = 720
                       const ctx = sheet.getContext('2d')!
                       ctx.fillStyle = 'white'
-                      ctx.fillRect(0, 0, 640, 720)
+                      ctx.fillRect(0, 0, sheet.width, 720)
+                      if(data.wifi.ssid) { const wifi=document.createElement('canvas'); await QRCode.toCanvas(wifi,wifiQr,{width:640,margin:4});ctx.drawImage(wifi,640,0) }
                       ctx.drawImage(canvas, 0, 0)
                       ctx.fillStyle = 'black'
                       ctx.font = 'bold 38px sans-serif'
                       ctx.textAlign = 'center'
                       ctx.fillText(t.table + ' ' + table.label, 320, 685, 610)
+                      if(data.wifi.ssid) ctx.fillText('Wi-Fi: '+data.wifi.ssid,960,685,610)
                       const a = document.createElement('a')
                       a.href = sheet.toDataURL()
                       a.download = 'Table-' + table.label + '.png'
