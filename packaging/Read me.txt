@@ -1,12 +1,11 @@
-﻿SWEET STALL BILLING 1.3.0
+﻿SWEET STALL BILLING
 
 1. Keep Setup.exe and Register.zip together in a permanent local folder.
 2. Double-click Setup.exe. It creates a Sweet Stall Billing subfolder.
-3. Complete offline activation using the software owner's returned SweetStall.lic.
+3. Open the app, enter the shop details and create the admin password.
 4. Open Sweet Stall Billing\Sweet Stall Billing.exe for daily use.
 
-The application works offline without Node.js. Do not move the activated application
-folder. Shop records are stored in its Data folder. Setup does not replace an
+The application works offline without Node.js. Shop records are stored in its Data folder. Setup does not replace an
 existing application folder or import records automatically.
 
 SMALL RECEIPT PRINTER
