@@ -31,7 +31,7 @@ export const customerRequest = submission.omit({ waiter: true }).extend({
 export type CustomerRequest = z.input<typeof customerRequest>
 export type Submission = z.input<typeof submission>
 export type DiningTable = { id: number; label: string; active: number }
-export type Dish = Pick<Product, 'id' | 'name' | 'category' | 'unit' | 'price_paise' | 'gst_percent' | 'exempt'>
+export type Dish = Pick<Product, 'id' | 'name' | 'category' | 'unit' | 'price_paise' | 'gst_percent' | 'exempt' | 'photo'>
 export type Menu = { name: string; dishes: Dish[]; inclusive: boolean; discount: string; serviceCharge: string }
 export type DiningOrder = {
   id: number

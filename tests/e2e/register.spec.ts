@@ -93,7 +93,7 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
         ),
       ),
     ).toBe(true)
-    await p.getByRole('button', { name: /Fixture 0/ }).click()
+    await p.getByRole('button', { name: 'Add Fixture 0' }).click()
     await fill('Quantity', '0.250')
     await expect(p.getByRole('button', { name: /Save PDF|Save & print/ })).toBeEnabled()
     await p.screenshot({ path: testInfo.outputPath('billing.png') })

@@ -58,7 +58,7 @@ export function removeStaff(db: DB, u: User, key: number) {
     log(db, u, 'DELETE_BILLER', 'user', key, old)
   })()
 }
-export const hotelOnly = `category IN (${categories.map((c) => "'" + c + "'").join(',')})`
+export const hotelOnly = '1=1'
 export function products(db: DB, u: User) {
   return db
     .prepare(
@@ -110,7 +110,8 @@ export function saveProduct(db: DB, u: User, v: z.infer<typeof product>) {
       v.available ?? (old as Product | undefined)?.available ?? 0,
       key,
     )
-    log(db, u, 'SAVE_PRODUCT', 'product', key, old, v)
+    db.prepare('UPDATE products SET photo=? WHERE id=?').run(v.photo ?? (old as Product|undefined)?.photo ?? '',key)
+    log(db, u, 'SAVE_PRODUCT', 'product', key, old ? {...old as Product,photo:undefined}:undefined, {...v,photo:v.photo?'Image updated':undefined})
     return key
   })()
 }
