@@ -20,6 +20,9 @@ export type Order = z.infer<typeof orderSchema>
 export const checkout = z
   .object({
     order: orderSchema.optional(),
+    requestId: z.string().uuid().optional(),
+    tableId: id.optional(),
+    orderIds: z.array(id).min(1).optional(),
     items: cart,
     payment: z.enum(payments),
     received: z.number().int().min(0).max(999999999999).optional(),
@@ -36,6 +39,7 @@ export type Line = Pick<Product, 'name' | 'unit' | 'gst_percent' | 'hsn' | 'kitc
   line_total_paise: number
 }
 export type Adjustments = {
+  exactPaise?: boolean
   discount: string
   serviceCharge: string
   discountPaise: number
@@ -52,6 +56,9 @@ export type Totals = {
 }
 export type Quote = Totals & { items: Line[]; inclusive: number }
 export type RecordRow = Totals & {
+  payment_state?: string
+  payment_reference?: string
+  manual_override?: number
   id: number
   reference?: string
   bill_no: string

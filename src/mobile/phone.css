@@ -166,3 +166,30 @@ footer {
   background: #d2efdf;
   color: #12503d;
 }
+
+nav { scrollbar-width:none;display:flex; gap:8px; overflow-x:auto; padding:12px 0 4px }
+nav button { flex:none; width:auto; min-height:38px; font-size:14px; padding:6px 13px; border-radius:22px }
+nav button[aria-pressed=true] { background:#114d43;color:white }
+.kitchen { max-width:none }
+.tickets { display:grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,290px),1fr)); gap:16px }
+.slip, .ready { background:white; padding:16px; border-radius:14px; border:1px solid #d5e4df }
+.slip { border-top:5px solid #df932f }
+.ready { margin-bottom:16px; background:#def2e4 }
+summary { cursor:pointer; font-weight:700 }
+.ready[open] summary { margin-bottom:14px }
+article > div:first-child { min-width:0 }
+footer > b { display:block; margin-bottom:8px }
+
+body { background:#f4f7f6; font-variant-numeric:tabular-nums }
+header {border-radius:0 0 16px 16px; padding:20px 20px 22px;margin-bottom:18px}
+h1 {font:650 25px/1.15 system-ui;letter-spacing:-.7px;margin:10px 0 6px}
+header strong {font-size:15px;color:#d8ede5}
+.tax-note {margin-top:14px;color:#405d55;font-size:13px}
+footer {background:white;margin:0 -18px -40px;padding:12px 18px max(14px,env(safe-area-inset-bottom));box-shadow:0 -2px 14px #10291f12}
+.phone-total {display:grid;gap:3px;font-size:14px;margin-bottom:10px}
+.phone-total div {justify-content:space-between}
+.phone-total div:last-child {font-size:18px; font-weight:650;border-top:1px solid #dbe7e3;padding-top:6px}
+.phone-total div:only-child {border:none;padding-top:0}
+footer div:not(.phone-total) button {min-height:38px;font-size:14px}
+footer button.primary {margin-top:8px}
+@media(max-height:650px){footer{position:static}}

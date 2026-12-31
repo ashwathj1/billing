@@ -1,4 +1,5 @@
 import { hotelOnly } from './catalog'
+import { tableCart } from './dining'
 import { en as labels } from '../../shared/en'
 import { z } from 'zod'
 import { DB, settings } from '../db'
@@ -7,10 +8,11 @@ import { Cart, checkout, Line, Bill, RecordRow } from '../../shared/bill'
 import { line, totals } from './gst'
 export function quote(db: DB, cart: Cart, old?: Bill) {
   if (new Set(cart.map((i) => i.id)).size !== cart.length) throw Error(labels.duplicateProduct)
-  const inclusive = old ? !!old.inclusive : settings(db).inclusive
+  const inclusive = old ? !!old.inclusive : true
   const lookup = db.prepare('SELECT * FROM products WHERE active=1 AND id=? AND ' + hotelOnly)
   const config = settings(db)
   const rates = {
+    exactPaise: old ? !!old.adjustments?.exactPaise : !inclusive,
     discount: old ? (old.adjustments?.discount ?? '0') : (config.discount ?? '0'),
     serviceCharge: old ? (old.adjustments?.serviceCharge ?? '0') : (config.serviceCharge ?? '0'),
     discountPaise: 0,
@@ -26,7 +28,7 @@ export function quote(db: DB, cart: Cart, old?: Bill) {
     if (product.exempt && !rates.exempt.includes(i.id)) rates.exempt.push(i.id)
     return line(product, i.qty, inclusive, rates)
   })
-  return { ...totals(lines, inclusive), adjustments: rates }
+  return { ...totals(lines, inclusive, rates.exactPaise), adjustments: rates }
 }
 export function saveItems(db: DB, key: number, items: Line[]) {
   const insert = db.prepare(
@@ -65,15 +67,21 @@ export function create(db: DB, user: User, v: z.infer<typeof checkout>) {
     .transaction(() => {
       const at = now(),
         date = at.slice(0, 10)
-      const q = quote(db, v.items)
+      const loaded = v.tableId ? tableCart(db,v.tableId) : undefined
+      if (loaded && JSON.stringify(loaded.orderIds) !== JSON.stringify(v.orderIds)) throw Error('Table orders changed. Load the table again.')
+      if (loaded) {
+        const sorted = [...v.items].sort((a,b)=>a.id-b.id)
+        if (JSON.stringify(sorted) !== JSON.stringify(loaded.items)) throw Error('Table quantities changed. Load the table again.')
+      }
+      const q = quote(db, loaded?.items ?? v.items)
       const received = v.received ?? q.total_paise
       if (received < q.total_paise) throw Error(labels.insufficient)
       const counter = db
         .prepare(
           'INSERT INTO counters VALUES(?,1) ON CONFLICT(date) DO UPDATE SET last_seq=last_seq+1 RETURNING last_seq',
         )
-        .get(date) as { last_seq: number }
-      const no = 'SS-' + date.replaceAll('-', '') + '-' + String(counter.last_seq).padStart(4, '0')
+        .get(date.slice(0, 4)) as { last_seq: number }
+      const no = date.slice(2, 4) + String(counter.last_seq).padStart(4, '0')
       const key = db
         .prepare(
           'INSERT INTO bills(bill_no,bill_date,created_at,biller_id,biller_name_snapshot,inclusive,subtotal_paise,cgst_paise,sgst_paise,round_off_paise,total_paise,payment_mode,amount_received_paise) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -98,7 +106,7 @@ export function create(db: DB, user: User, v: z.infer<typeof checkout>) {
         key.lastInsertRowid,
       )
       if (v.order) {
-        const reference = nextReference(db, 0)
+        const reference = no
         db.prepare('UPDATE bills SET order_json=?,reference=? WHERE id=?').run(
           JSON.stringify(v.order),
           reference,
@@ -106,6 +114,12 @@ export function create(db: DB, user: User, v: z.infer<typeof checkout>) {
         )
       }
       saveItems(db, Number(key.lastInsertRowid), q.items)
+      if (loaded) {
+        const claim = db.prepare('UPDATE dining_orders SET bill_id=? WHERE id=? AND bill_id IS NULL')
+        for (const id of loaded.orderIds) {
+          if (claim.run(key.lastInsertRowid,id).changes !== 1) throw Error('Order already billed.')
+        }
+      }
       return bill(db, Number(key.lastInsertRowid))
     })
     .immediate()
@@ -119,8 +133,7 @@ export function own(db: DB, u: User) {
 }
 
 export function nextReference(db: DB, offset = 1) {
-  const { n } = db.prepare('SELECT coalesce(sum(last_seq),0) n FROM counters').get() as {
-    n: number
-  }
-  return 'G' + String(n + offset).padStart(6, '0')
+  const year = today().slice(0, 4)
+  const row = db.prepare('SELECT last_seq FROM counters WHERE date=?').get(year) as {last_seq:number} | undefined
+  return year.slice(2) + String((row?.last_seq ?? 0) + offset).padStart(4, '0')
 }

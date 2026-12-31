@@ -1,3 +1,7 @@
+import { reportTemplate } from '../../print/templates/report'
+import * as paymentsService from '../services/payments'
+import { suppliers, saveSupplier, supplierInput } from '../services/suppliers'
+import { vegetarian } from '../services/vegetarian'
 import type { Phones } from '../services/phones'
 import * as dining from '../services/dining'
 import { tableLabel } from '../../shared/dining'
@@ -5,7 +9,7 @@ import { en as labels } from '../../shared/en'
 import { backup, restore } from '../services/backup'
 import { expire, Session } from '../services/session'
 import { samplePins, seed } from '../../../seed'
-import { filters, report, registerRows, monthlyDaily } from '../services/reports'
+import { filters, report, selectedRows, registerRows, monthlyDaily } from '../services/reports'
 import * as corrections from '../services/corrections'
 import { bill } from '../services/billing'
 import { revision, reasons } from '../../shared/bill'
@@ -19,8 +23,9 @@ import { DB, settings } from '../db'
 import { User } from '../../shared/model'
 import { authenticate, credentials, password, setup, setupSchema, start } from '../services/auth'
 
-export type Context = printing.PrintContext &
+export type Context = paymentsService.PaymentContext &
   Session & {
+    openReceipts?: () => Promise<void>
     choose?: (folder: boolean) => Promise<string | undefined>
     phones?: Phones
     seeding?: boolean
@@ -46,7 +51,15 @@ function route<S extends z.ZodTypeAny, R>(
 }
 const none = z.undefined()
 export const routes = {
+  pendingPayments: route('either',none,(c,u)=>paymentsService.pending(c,u)),
+  paymentStatus: route('either',id,(c,u,id)=>paymentsService.settle(c,u,id)),
+  retryPayment: route('either',id,(c,u,id)=>paymentsService.retryPayment(c,u,id)),
+  overridePayment: route('admin',z.object({id,reference:z.string().trim().min(1).max(100)}),(c,u,v)=>paymentsService.override(c,u,v.id,v.reference)),
+  suppliers: route('admin',none,c=>suppliers(c.db)),
+  saveSupplier: route('admin',supplierInput,(c,u,v)=>saveSupplier(c.db,u,v)),
+  sharingStatus: route('any',none,c=>c.phones?.status()),
   diningSetup: route('admin', none, (c) => ({
+    wifi: {ssid:settings(c.db).wifiSsid ?? '',password:settings(c.db).wifiPassword ?? ''},
     ...c.phones!.info(),
     tables: dining.tableLinks(c.db),
   })),
@@ -59,7 +72,9 @@ export const routes = {
     c.phones?.refresh()
   }),
   inbox: route('biller', none, (c) => dining.inbox(c.db)),
-  acceptOrder: route('biller', id, (c,u,v) => dining.accept(c.db,u,v)),
+  tableCart: route('biller', id, (c,u,id) => dining.tableCart(c.db,id)),
+  rejectOrder: route('biller', z.object({id,reason:z.string().trim().min(1).max(250)}), (c,u,v) => { dining.reject(c.db,u,v.id,v.reason); c.phones?.refresh() }),
+  acceptOrder: route('biller', id, (c,u,v) => { dining.accept(c.db,u,v); c.phones?.refresh() }),
   sendTicket: route('biller', id, (c,u,v) => dining.sendTicket(c,u,v)),
   touch: route('biller', none, (c) => {
     c.lastActive = Date.now()
@@ -78,6 +93,8 @@ export const routes = {
     seed(c.db, u, v)
     c.seeding = false
   }),
+  reportPreview: route('admin',filters,(c,u,v)=>reportTemplate(selectedRows(c.db,v),'Sales register')),
+  exportReport: route('admin',z.object({filters,format:z.enum(['pdf','xlsx'])}),(c,u,v)=>c.saveRegister!(selectedRows(c.db,v.filters),'Selected-report',v.format)),
   report: route('admin', filters, (c, u, v) => report(c.db, v)),
   export: route(
     'admin',
@@ -99,6 +116,11 @@ export const routes = {
     corrections.changeStatus(c.db, u, v.id, v.reason),
   ),
   restore: route('admin', id, (c, u, v) => corrections.changeStatus(c.db, u, v)),
+  openReceipts: route('admin',none,c=>c.openReceipts?.()),
+  output: route('either',none,c=>{
+    const s = settings(c.db)
+    return {pdf: !s.printer || s.printer === 'Microsoft Print to PDF',width:s.width,printer:s.printer,terminal:s.terminal??'simulator'}
+  }),
   printers: route('admin', none, (c) => c.printer?.list() ?? Promise.resolve([])),
   testPrint: route('admin', shop.optional(), (c, u, v) => printing.testPrint(c, v)),
   pendingPrints: route('either', none, (c, u) => printing.pending(c, u)),
@@ -107,12 +129,19 @@ export const routes = {
   quote: route('biller', cart, (c, u, v) => quote(c.db, v)),
   create: route('biller', checkout, (c, u, v) => {
     if (c.printing) throw Error(labels.busyPrinter)
+    if(c.paying) throw Error('Terminal is busy.')
+    if(v.requestId) {
+      const prior=c.db.prepare('SELECT id FROM bills WHERE request_id=? AND biller_id=?').get(v.requestId,u.id) as {id:number}|undefined
+      if(prior) return paymentsService.settle(c,u,prior.id)
+    }
     const b = c.db.transaction(() => {
       const saved = create(c.db, u, v)
-      printing.enqueue(c, u, saved)
+      if(v.requestId) c.db.prepare('UPDATE bills SET request_id=? WHERE id=?').run(v.requestId,saved.id)
+      paymentsService.prepare(c.db,saved)
+      if(v.payment==='Cash') printing.enqueue(c, u, saved)
       return saved
     })()
-    return printing.print(c, u, b, false, true)
+    return v.payment==='Cash' ? printing.print(c, u, b, false, true) : paymentsService.settle(c,u,b.id,true)
   }),
   nextReference: route('biller', none, (c) => nextReference(c.db)),
   own: route('biller', none, (c, u) => own(c.db, u)),
@@ -121,7 +150,16 @@ export const routes = {
     user: c.user,
     seeding: !!c.seeding && c.user?.role === 'admin',
   })),
-  setup: route('guest', setupSchema, (c, _, v) => setup(c.db, v)),
+  setup: route('guest', setupSchema, (c, _, v) => c.db.transaction(() => {
+    const key = setup(c.db, v)
+    if (v.vegetarian) vegetarian(c.db, c.db.prepare("SELECT id,name,role FROM users WHERE role='admin'").get() as User)
+    return key
+  })()),
+  vegetarian: route('admin', none, (c,u) => {
+    const n = vegetarian(c.db,u)
+    c.phones?.refresh()
+    return n
+  }),
   recover: route(
     'guest',
     z.object({ key: z.string().length(40), password }),

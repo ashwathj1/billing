@@ -42,7 +42,7 @@ function validate(db: DB, source: string, tmp: string) {
       "SELECT name,sql FROM sqlite_master WHERE type IN ('table','trigger','index') AND name NOT LIKE 'sqlite_%' ORDER BY name"
     if (
       other.pragma('integrity_check', { simple: true }) !== 'ok' ||
-      ![1, 2, 3, 4].includes(Number(other.pragma('user_version', { simple: true }))) ||
+      ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(Number(other.pragma('user_version', { simple: true }))) ||
       (other.pragma('foreign_key_check') as unknown[]).length ||
       !other.prepare("SELECT id FROM users WHERE role='admin'").get() ||
       !setting(other, 'recovery')
@@ -53,7 +53,14 @@ function validate(db: DB, source: string, tmp: string) {
     const staged = new Database(tmp)
     try {
       migrate(staged)
-      if (JSON.stringify(db.prepare(tables).all()) !== JSON.stringify(staged.prepare(tables).all()))
+      const signature = (source: DB) => (source.prepare(tables).all() as {name:string;sql:string}[]).map(row => {
+        if(row.name !== 'dining_orders') return row
+        // The two version-five branches created these columns in different orders.
+        const columns = (source.pragma('table_info(dining_orders)') as {name:string;type:string;notnull:number;pk:number}[])
+          .map(({name,type,notnull,pk})=>({name,type,notnull,pk})).sort((a,b)=>a.name.localeCompare(b.name))
+        return {name:row.name,sql:JSON.stringify(columns)}
+      })
+      if (JSON.stringify(signature(db)) !== JSON.stringify(signature(staged)))
         throw Error(labels.badBackup)
       // Restoring sales must not resurrect old physical print jobs.
       staged.prepare('DELETE FROM print_jobs').run()
@@ -67,6 +74,8 @@ function validate(db: DB, source: string, tmp: string) {
 export function restore(c: PrintContext & { user?: User }, source: string) {
   const file = c.db.name
   if (c.printing || resolve(source) === resolve(file)) throw Error(labels.restoreBusy)
+  if (c.db.prepare("SELECT id FROM bills WHERE payment_state='PENDING' LIMIT 1").get())
+    throw Error('Resolve pending terminal payments before restoring a backup.')
   const tmp = file + '.' + randomUUID() + '.restore'
   const safety = join(dirname(file), 'Before-restore-' + randomUUID() + '.sqlite')
   try {

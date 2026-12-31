@@ -28,7 +28,7 @@ export function PrintQueue({ revision }: { revision?: number }) {
               setStatus('')
               try {
                 const result = await call('retry', job.id)
-                setStatus(result.failure || t.allCopiesSent)
+                setStatus(result.failure || (result.pdf ? t.pdfSaved + result.pdf : t.allCopiesSent))
                 reload()
               } catch (e) {
                 setStatus(message(e))

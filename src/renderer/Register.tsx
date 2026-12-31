@@ -1,6 +1,8 @@
+import { Payments } from './Payments'
+import { splitLabel } from '../shared/pricing'
 import React, { useState, useEffect, useRef } from 'react'
-import { Search, Printer, Plus, Trash2, History, LogOut, Save } from 'lucide-react'
-import { today } from '../shared/model'
+import { Search, Plus, Trash2, History, LogOut, Save } from 'lucide-react'
+import { today, categories } from '../shared/model'
 import type { Order } from '../shared/bill'
 import { decimal, money, paise, scaled } from '../shared/money'
 import { Bill, Cart, payments, Quote } from '../shared/bill'
@@ -9,7 +11,7 @@ import { call, useLoad, Modal, message, Field } from './ui'
 import { PrintQueue } from './PrintQueue'
 export function adjust(cart: Cart, id: number, step: number) {
   const item = cart.find((x) => x.id === id)
-  if (!item) return [...cart, { id, qty: '1' }]
+  if (!item) return step > 0 ? [...cart, { id, qty: '1' }] : cart
   let n = 0
   try {
     n = scaled(item.qty, 3)
@@ -24,7 +26,7 @@ export function adjust(cart: Cart, id: number, step: number) {
 export function Breakdown({ q, showTax = true }: { q?: Quote; showTax?: boolean }) {
   return (
     <div className="breakdown">
-      {q?.adjustments && (
+      {q?.adjustments && (q.adjustments.discountPaise > 0 || q.adjustments.servicePaise > 0) && (
         <>
           <div className="row">
             <span>Disc. ({q.adjustments.discount}%)</span>
@@ -36,12 +38,18 @@ export function Breakdown({ q, showTax = true }: { q?: Quote; showTax?: boolean 
           </div>
         </>
       )}
-      {showTax ? (
-        <>
-          <div className="row"><span>{t.taxable}</span>{money(q?.subtotal_paise ?? 0)}</div>
-          <div className="row"><span>{t.cgst} + {t.sgst}</span>{money(q?.cgst_paise ?? 0)} + {money(q?.sgst_paise ?? 0)}</div>
-        </>
-      ) : q?.inclusive ? <div className="row inclusive-note"><span>GST included in item prices</span></div> : null}
+      <div className="row">
+        <span>{t.taxable}</span>
+        {money(q?.subtotal_paise ?? 0)}
+      </div>
+      <div className="row">
+        <span>{t.cgst}{splitLabel(q?.items ?? [])}</span>
+        {money(q?.cgst_paise ?? 0)}
+      </div>
+      <div className="row">
+        <span>{t.sgst}{splitLabel(q?.items ?? [])}</span>
+        {money(q?.sgst_paise ?? 0)}
+      </div>
       <div className="row">
         <span>{t.round}</span>
         {money(q?.round_off_paise ?? 0)}
@@ -68,14 +76,14 @@ export function Details({ b }: { b: Bill }) {
       {b.order && (
         <p>
           {b.reference} / {b.order.mode} / {b.order.location} / Table {b.order.table} /{' '}
-          {b.order.persons} pax / {b.order.steward} {b.order.kot && ' / KOT ' + b.order.kot}
+          {b.order.steward} {b.order.kot && ' / KOT ' + b.order.kot}
         </p>
       )}
       {b.items.map((i) => (
         <div className="row" key={i.product_id}>
           <b>{i.name}</b>
           {i.qty} {i.unit} × {money(i.rate_paise)} · {i.gst_percent}%
-          <b>{money(i.line_total_paise)}</b>
+          <b>{money(b.inclusive ? i.line_total_paise : i.taxable_paise)}</b>
         </div>
       ))}
       <Breakdown q={b} />
@@ -132,7 +140,18 @@ export function Register({
   user: number
   dirty: React.MutableRefObject<boolean>
 }) {
+  const [linked, link] = useState<{tableId:number;orderIds:number[]}>()
+  useEffect(() => {
+    const load = async (event: Event) => {
+      if (dirty.current && !confirm(t.discard)) return
+      try { const loaded = await call('tableCart', (event as CustomEvent<number>).detail); set(loaded.items); link(loaded); update({...initial,table:loaded.label}); } catch(e) { fail(message(e)) }
+    }
+    window.addEventListener('load-table',load)
+    return () => window.removeEventListener('load-table',load)
+  }, [])
   const [order, update] = useState<Order>(() => drafts.get(user)?.order ?? initial)
+  const [identity]=useLoad(()=>call('start'))
+  const [output] = useLoad(()=>call('output'))
   const [reference, refreshRef] = useLoad(() => call('nextReference'))
   const input = useRef<HTMLInputElement>(null)
   const grid = useRef<HTMLDivElement>(null)
@@ -144,9 +163,12 @@ export function Register({
     [error, fail] = useState(''),
     [payment, pay] = useState<(typeof payments)[number]>('Cash'),
     [received, amount] = useState('')
+  const [browse, setBrowse] = useState(false)
+  const [group, setGroup] = useState('')
   const [history, show] = useState(false),
-    [receipt, saved] = useState<{ bill: Bill; failure: string }>(),
+    [receipt, saved] = useState<{ bill: Bill; failure: string; pdf?:string }>(),
     [busy, wait] = useState(false)
+  const requestId=useRef(crypto.randomUUID())
   const lock = useRef(false)
   const q = quoted?.cart === cart ? quoted.q : undefined
   dirty.current = !!cart.length
@@ -176,6 +198,8 @@ export function Register({
   function reset(force = false) {
     if (!force && cart.length && !confirm(t.discard)) return
     set([])
+    link(undefined)
+    requestId.current=crypto.randomUUID()
     pay('Cash')
     amount('')
     search('')
@@ -192,10 +216,11 @@ export function Register({
   const change = cash - (q?.total_paise ?? 0)
   async function generate() {
     if (lock.current || !valid || !q || change < 0 || !cart.length) return
+    if(payment==='Cash' && !received.trim()) { fail('Enter the cash amount received.'); return }
     lock.current = true
     wait(true)
     try {
-      saved(await call('create', { items: cart, payment, received: cash, order }))
+      saved(await call('create', { items: cart, payment, received: cash, order, tableId:linked?.tableId, orderIds:linked?.orderIds, requestId:requestId.current }))
       drafts.delete(user)
       reset(true)
       refreshRef()
@@ -217,6 +242,7 @@ export function Register({
   function add(id: number) {
     set((current) => adjust(current, id, 1))
     select(id)
+    setBrowse(false)
     search('')
     requestAnimationFrame(() => {
       const el = grid.current?.querySelector<HTMLInputElement>('[data-item="' + id + '"]')
@@ -278,61 +304,7 @@ export function Register({
   const quantity =
     q && units.size === 1 ? q.items.reduce((sum, i) => sum + scaled(i.qty, 3), 0) / 1000 : null
   return (
-    <main className="sales">
-      <fieldset disabled={busy} className="sales-body">
-        <div className="sale-title">
-          <h1>{t.salesEntry}</h1>
-          <span>
-            {t.number} <b>{reference}</b>
-          </span>
-          <time>{today().split('-').reverse().join('.')}</time>
-        </div>
-        <div className="order-fields">
-          <Field
-            label={t.location}
-            maxLength={20}
-            value={order.location}
-            onChange={(e) => update({ ...order, location: e.target.value })}
-          />
-          <label>
-            {t.service}
-            <select
-              value={order.mode}
-              onChange={(e) => update({ ...order, mode: e.target.value as Order['mode'] })}
-            >
-              <option>Restaurant</option>
-              <option>Parcel</option>
-            </select>
-          </label>
-          <Field
-            label={t.table}
-            maxLength={10}
-            value={order.table}
-            onChange={(e) => update({ ...order, table: e.target.value })}
-          />
-          <Field
-            label={t.steward}
-            maxLength={30}
-            placeholder={order.mode === 'Parcel' ? 'Parcel' : t.biller}
-            value={order.steward}
-            onChange={(e) => update({ ...order, steward: e.target.value })}
-          />
-          <Field
-            label={t.persons}
-            type="number"
-            min={1}
-            max={999}
-            value={order.persons || ''}
-            onChange={(e) => update({ ...order, persons: Number(e.target.value) })}
-          />
-          <Field
-            label={t.kot}
-            maxLength={20}
-            value={order.kot}
-            onChange={(e) => update({ ...order, kot: e.target.value })}
-          />
-        </div>
-        <div className="entry-search">
+    <main className="sales"><section className="catalog-pane">        <div className="entry-search">
           <Search size={18} />
           <input
             ref={input}
@@ -354,17 +326,58 @@ export function Register({
               }
             }}
           />
+          <button className="browse" onClick={()=>{setGroup('');setBrowse(true)}}>Menu ({found.length})</button>
           <div className="quick-items">
-            {found.map((p) => (
-              <button key={p.id} onClick={() => add(p.id)}>
-                <small>{p.code}</small>
-                {p.name}
-              </button>
-            ))}
             {products && !found.length && <p>{products.length ? t.noMatch : t.noProducts}</p>}
           </div>
         </div>
-        <PrintQueue revision={receipt?.bill.id} />
+<div className="catalog-browser"><nav className="category-rail" aria-label="Menu categories"><button aria-pressed={!group} onClick={()=>setGroup('')}>All</button>{[...new Set([...categories,...(products??[]).map(p=>p.category)])].map(category=><button key={category} aria-pressed={group===category} onClick={()=>setGroup(category)}>{category}</button>)}</nav><div className="dish-grid">{found.filter(p=>!group||p.category===group).map(p=><article className="dish-tile" key={p.id}><button className="dish-select" disabled={busy||!!linked} onClick={()=>add(p.id)} aria-label={'Add '+p.name}>{p.photo?<img src={p.photo} alt="" loading="lazy"/>:<span className="dish-placeholder" aria-hidden="true">{p.name.slice(0,1)}</span>}<strong>{p.name}</strong><small>{p.code} &#183; {money(p.price_paise)}</small></button><div className="tile-quantity"><button disabled={busy||!!linked} aria-label={'Decrease '+p.name} onClick={()=>set(adjust(cart,p.id,-1))}>&#8722;</button><span>{cart.find(i=>i.id===p.id)?.qty??'0'}</span><button disabled={busy||!!linked} aria-label={'Increase '+p.name} onClick={()=>set(adjust(cart,p.id,1))}>+</button></div></article>)}</div></div></section>
+      <fieldset disabled={busy} className="sales-body">
+        <div className="sale-title">
+          <h1>{t.salesEntry}</h1>
+          <span>
+            {t.number} <b>{reference}</b>
+          </span>
+          <span>{identity?.user?.name}</span><time>{today().split('-').reverse().join('.')}</time>
+        </div>
+        <div className="order-fields">
+          <Field
+            label={t.location}
+            maxLength={20}
+            value={order.location}
+            onChange={(e) => update({ ...order, location: e.target.value })}
+          />
+          <label>
+            {t.service}
+            <select
+              value={order.mode}
+              onChange={(e) => update({ ...order, mode: e.target.value as Order['mode'] })}
+            >
+              <option value="Restaurant">Dine-in</option>
+              <option>Parcel</option>
+            </select>
+          </label>
+          <Field
+            label={t.table}
+            maxLength={10}
+            value={order.table}
+            onChange={(e) => update({ ...order, table: e.target.value })}
+          />
+          <Field
+            label={t.steward}
+            maxLength={30}
+            placeholder={order.mode === 'Parcel' ? 'Parcel' : t.biller}
+            value={order.steward}
+            onChange={(e) => update({ ...order, steward: e.target.value })}
+          />
+          <Field
+            label={t.kot}
+            maxLength={20}
+            value={order.kot}
+            onChange={(e) => update({ ...order, kot: e.target.value })}
+          />
+        </div>
+        {output?.terminal==='simulator' && payment!=='Cash' && <p role="status">Simulator payment. No funds are collected.</p>}<Payments revision={receipt?.bill.id}/><PrintQueue revision={receipt?.bill.id} />
         <div className="sale-grid" ref={grid}>
           <table>
             <thead>
@@ -406,7 +419,7 @@ export function Register({
                     </td>
                     <td>{p && decimal(p.price_paise)}</td>
                     <td>{p?.gst_percent}</td>
-                    <td>{q ? decimal(q.items[n].line_total_paise) : '...'}</td>
+                    <td>{q ? decimal(q.inclusive ? q.items[n].line_total_paise : q.items[n].taxable_paise) : '...'}</td>
                     <td>
                       <button
                         aria-label={t.remove}
@@ -430,7 +443,7 @@ export function Register({
         <div className="settle">
           <section>
             <small>
-              {quantity === null ? cart.length + ' items' : 'Qty ' + quantity + ' ' + [...units][0]}
+              {cart.length} {cart.length===1 ? 'item' : 'items'}{quantity !== null && ' / Qty ' + quantity}
             </small>
             <h2>{t.net}</h2>
             <strong>{money(q?.total_paise ?? 0)}</strong>
@@ -468,11 +481,12 @@ export function Register({
         </div>
       </fieldset>
       <aside className="rail">
-        <button className="primary" disabled={!ready} onClick={generate}>
+        <button className="primary" title="Generate Bill (F3, F9 or F12)" disabled={!ready} onClick={generate}>
           <Save />
-          {busy ? t.printing : t.savePrint}
+          {busy ? 'Saving...' : output?.pdf ? 'Save PDF' : t.savePrint}
           <kbd>F12</kbd>
         </button>
+        <div className="output-name">{output?.pdf ? 'PDF files' : output?.printer} / {output?.width} mm</div>
         <button disabled={busy} onClick={() => reset()}>
           <Plus />
           {t.newBill}
@@ -482,11 +496,6 @@ export function Register({
           <Trash2 />
           {t.deleteLine}
           <kbd>F7</kbd>
-        </button>
-        <button disabled={!ready} onClick={generate}>
-          <Printer />
-          {t.generate}
-          <kbd>F3</kbd>
         </button>
         <button disabled={busy} onClick={() => show(true)}>
           <History />
@@ -498,12 +507,23 @@ export function Register({
           {t.close}
           <kbd>F10</kbd>
         </button>
-        <button disabled={busy} onClick={() => show(true)}>
-          <Search />
-          {t.number}
-          <kbd>F6</kbd>
-        </button>
+
       </aside>
+      {browse && <Modal title="Choose an item" close={()=>setBrowse(false)}>
+        <div className="pick-fields">
+          <input aria-label="Filter menu" placeholder="Name or code" value={query} onChange={e=>search(e.target.value)}/>
+          <select aria-label="Filter category" value={group} onChange={e=>setGroup(e.target.value)}>
+            <option value="">All categories</option>
+            {[...new Set(products?.map(p=>p.category))].map(c=><option key={c}>{c}</option>)}
+          </select>
+        </div>
+        <div className="menu-picker">
+          {found.filter(p=>!group||p.category===group).map(p=><button key={p.id} onClick={()=>add(p.id)}>
+            <small>{p.code}</small><span>{p.name}</span><b>{money(p.price_paise)}</b>
+          </button>)}
+          {!found.some(p=>!group||p.category===group)&& <p>{t.noMatch}</p>}
+        </div>
+      </Modal>}
       {history && <Today close={() => show(false)} />}
       {receipt && (
         <Modal
@@ -513,7 +533,7 @@ export function Register({
           }}
         >
           <p className={'notice ' + (receipt.failure ? 'warning' : 'success')} role="status">
-            {receipt.failure ? t.printHelp : t.allCopiesSent}
+            {receipt.failure ? (receipt.bill.payment_state==='PAID'?t.printHelp:'Bill saved. Payment awaits confirmation.') : receipt.pdf ? t.pdfSaved + receipt.pdf : t.allCopiesSent}
           </p>
           <Details b={receipt.bill} />
           {receipt.failure && (
@@ -526,7 +546,7 @@ export function Register({
                   lock.current = true
                   wait(true)
                   try {
-                    saved(await call('retry', receipt.bill.id))
+                    saved(receipt.bill.payment_state==='PAID'?await call('retry', receipt.bill.id):await call('paymentStatus',receipt.bill.id))
                   } catch (e) {
                     saved({ ...receipt, failure: message(e) })
                   } finally {
@@ -535,7 +555,7 @@ export function Register({
                   }
                 }}
               >
-                {t.retry}
+                {receipt.bill.payment_state==='PAID'?t.retry:'Check payment status'}
               </button>
             </>
           )}

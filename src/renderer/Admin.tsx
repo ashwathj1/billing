@@ -121,6 +121,7 @@ export function Billers() {
 }
 export function Products() {
   const [list, reload] = useLoad(() => call('products'))
+  const [notice, notify] = useState('')
   const [edit, set] = useState<Partial<Product>>(),
     [q, search] = useState('')
   return (
@@ -129,6 +130,13 @@ export function Products() {
         <div>
           <h1>{t.products}</h1>
           <p className="page-hint">{t.productHint}</p>
+          <button onClick={async () => {
+            if (!confirm('Add missing vegetarian dishes to the live menu with sample inclusive prices and 5% combined GST? Existing dishes stay unchanged.')) return
+            try { notify((await call('vegetarian')) + ' dishes added.'); reload() }
+            catch (e) { notify(message(e)) }
+          }}>Add vegetarian menu</button>
+          {notice && <p role="status">{notice}</p>}
+          {list?.some(p=>p.hsn==='REVIEW') && <p className="notice">Sample menu - Review prices, GST and HSN before billing. The GST field is the combined rate. Enter 5 for 2.5% CGST and 2.5% SGST.</p>}
         </div>
         <button className="primary" onClick={() => set({})}>
           <Plus />
@@ -181,6 +189,7 @@ export function Products() {
                 price_paise: paise(v.price),
                 hsn: v.hsn,
                 kitchen_note: v.note,
+                photo: edit.photo ?? '',
                 exempt: v.exempt ? 1 : 0,
                 available: v.available ? 1 : 0,
                 quick_tap: v.quick ? 1 : 0,
@@ -191,14 +200,15 @@ export function Products() {
             }}
           >
             <Field label={t.user} name="name" required defaultValue={edit.name} />
+            <label>Dish photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{
+              const file=e.target.files?.[0];if(!file)return
+              if(file.size>2000000){notify('Choose an image smaller than 2 MB.');return}
+              const reader=new FileReader();reader.onload=()=>set({...edit,photo:String(reader.result)});reader.readAsDataURL(file)
+            }}/></label>
+            {edit.photo && <><img src={edit.photo} alt="Dish preview" style={{width:120,height:90,objectFit:'cover'}}/><button type="button" onClick={()=>set({...edit,photo:''})}>Remove photo</button></>}
             <div className="fields">
               <Field name="code" label={t.code} defaultValue={edit.code} maxLength={16} />
-              <Choice
-                name="category"
-                label={t.category}
-                values={categories}
-                value={edit.category}
-              />
+              <label>Category<input name="category" list="menu-categories" required defaultValue={edit.category || 'Tiffin'}/><datalist id="menu-categories">{[...new Set([...categories,...(list??[]).map(p=>p.category)])].map(c=><option key={c} value={c}/>)}</datalist></label>
               <Choice name="unit" label={t.unit} values={units} value={edit.unit} />
               <Field
                 label={t.rate}
@@ -212,7 +222,7 @@ export function Products() {
                 name="gst"
                 required
                 inputMode="decimal"
-                defaultValue={edit.gst_percent}
+                defaultValue={edit.gst_percent ?? '5'}
               />
               <Field label={t.hsn} name="hsn" required defaultValue={edit.hsn} />
               <Field label={t.note} name="note" defaultValue={edit.kitchen_note} />
@@ -240,6 +250,13 @@ export function Products() {
 
 function readSettings(v: Record<string, string>): Shop {
   return {
+    autoStart: !!v.autoStart,
+    terminal: v.terminal === 'paytm' ? 'paytm' : 'simulator',
+    merchantId: v.merchantId || '',
+    comPort: v.comPort || '',
+    simulatorOutcome: (v.simulatorOutcome || 'success') as Shop['simulatorOutcome'],
+    wifiSsid: v.wifiSsid || '',
+    wifiPassword: v.wifiPassword || '',
     name: v.name,
     address: v.address,
     phone: v.phone,
@@ -247,6 +264,7 @@ function readSettings(v: Record<string, string>): Shop {
     fssai: v.fssai,
     footer: v.footer,
     width: v.width === '58' ? 58 : 80,
+    customerCopies: Number(v.customerCopies), shopCopies: Number(v.shopCopies),
     printer: v.printer,
     kitchenPrinter: v.kitchenPrinter,
     raw: !!v.raw,
@@ -281,6 +299,13 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
         }}
       >
         <section className="card settings-section">
+          <label><input name="autoStart" type="checkbox" defaultChecked={s.autoStart !== false}/>Start at Windows login</label>
+          <label>Payment terminal<select name="terminal" defaultValue={s.terminal ?? 'simulator'}><option value="simulator">Simulator — test payments</option><option value="paytm">Paytm USB terminal</option></select></label>
+          <Field name="merchantId" label="Paytm merchant ID" defaultValue={s.merchantId}/>
+          <Field name="comPort" label="Terminal COM port" defaultValue={s.comPort}/>
+          <label>Simulator result<select name="simulatorOutcome" defaultValue={s.simulatorOutcome ?? 'success'}>{['success','decline','timeout','disconnect'].map(v=><option key={v}>{v}</option>)}</select></label>
+          <Field name="wifiSsid" label="Shop Wi-Fi name" defaultValue={s.wifiSsid}/>
+          <Field name="wifiPassword" label="Shop Wi-Fi password" type="password" defaultValue={s.wifiPassword}/>
           <h2>
             <Store />
             {t.shopDetails}
@@ -326,7 +351,7 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
               {t.printer}
               <select name="printer" defaultValue={s.printer}>
                 <option value="">{t.defaultPrinter}</option>
-                {[...new Set([s.printer, ...(printers ?? [])])].filter(Boolean).map((k) => (
+                {[...new Set([s.printer, ...(printers ?? [])])].filter(k=>k && !/Microsoft XPS|OneNote|^Fax$/i.test(k)).map((k) => (
                   <option key={k}>{k}</option>
                 ))}
               </select>
@@ -335,14 +360,16 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
               {t.kitchenPrinter}
               <select name="kitchenPrinter" defaultValue={s.kitchenPrinter}>
                 <option value="">{t.samePrinter}</option>
-                {[...new Set([s.kitchenPrinter, ...(printers ?? [])])].filter(Boolean).map((k) => (
+                {[...new Set([s.kitchenPrinter, ...(printers ?? [])])].filter(k=>k && !/Microsoft XPS|OneNote|^Fax$/i.test(k)).map((k) => (
                   <option key={k}>{k}</option>
                 ))}
               </select>
             </label>
+            <label>Customer copies<input name="customerCopies" type="number" min="1" max="5" defaultValue={s.customerCopies ?? 1}/></label><label>Shop copies<input name="shopCopies" type="number" min="0" max="5" defaultValue={s.shopCopies ?? 1}/></label>
             <Choice label={t.paper} name="width" values={['58', '80']} value={String(s.width)} />
           </div>
           <div className="settings-actions">
+            <button type="button" onClick={()=>call('openReceipts').catch(e=>fail(message(e)))}>Open receipt folder</button>
             <button type="button" onClick={refreshPrinters}>
               <RefreshCw />
               {t.refreshPrinters}
@@ -358,8 +385,8 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
                 fail('')
                 notify('')
                 try {
-                  await call('testPrint', current)
-                  notify(t.printed)
+                  const folder = await call('testPrint', current)
+                  notify(folder ? t.pdfSaved + folder : t.printed)
                 } catch (e) {
                   fail(message(e))
                 } finally {
@@ -407,6 +434,7 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
               required
               defaultValue={s.idle}
             />
+            <p className="helper">Keep this off to add GST to fixed menu prices. A 100.00 item at 10% costs 110.00.</p>
             <label className="check-row">
               <input name="inclusive" type="checkbox" defaultChecked={s.inclusive} />
               {t.inclusive}

@@ -2,7 +2,7 @@ import { Shop } from '../../shared/model'
 import { Bill } from '../../shared/bill'
 import { decimal, scaled } from '../../shared/money'
 import { en as t } from '../../shared/en'
-export type Copy = { title: string; rows: string[]; html: string; raw: Buffer }
+export type Copy = { fileName?:string; title: string; rows: string[]; html: string; raw: Buffer }
 export type Kind = 'customer' | 'kitchen' | 'auditCopy'
 export const escapeHtml = (s: string) =>
   s
@@ -88,7 +88,7 @@ export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: 
     if (kind === 'auditCopy') add(title, 'heading')
     if (order) {
       const waiter = order.steward || (order.mode === 'Parcel' ? 'Parcel' : b.biller_name_snapshot)
-      const left = 'WTR:' + waiter + ' NoP:' + order.persons
+      const left = 'WTR:' + waiter
       const num = 'BillNo:' + ref
       if (left.length + num.length < cols) add(right(left, num))
       else {
@@ -102,10 +102,10 @@ export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: 
     add(t.biller + ' ' + b.biller_name_snapshot + ' #' + b.biller_id)
     if (kind === 'auditCopy') add(t.status + ' ' + b.status)
     const items = b.items.map((i) => [
-      i.name + (i.unit === 'piece' ? '' : ' (' + i.unit + ')'),
+      i.name + (i.unit === 'piece' || i.unit === 'serving' ? '' : ' (' + i.unit + ')'),
       i.qty,
       decimal(i.rate_paise),
-      decimal(i.line_total_paise),
+      decimal(b.inclusive ? i.line_total_paise : i.taxable_paise),
     ])
     const head = ['ITEM', 'QTY', 'PRICE', 'AMOUNT']
     const sizes = head.map((h, n) => Math.max(h.length, ...items.map((i) => i[n].length)))
@@ -126,8 +126,8 @@ export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: 
       add(numeric.padStart(cols))
     }
     rule()
-    const qtyLabel = (totalQty ? totalQty + ' ' : '') + 'TOTAL'
-    const sum = decimal(b.total_paise - b.round_off_paise)
+    const qtyLabel = (totalQty ? totalQty + ' ' : '') + (b.inclusive ? 'TOTAL' : 'SUBTOTAL')
+    const sum = decimal(b.inclusive ? b.total_paise - b.round_off_paise : b.subtotal_paise)
     const place = order?.location ?? ''
     if (place.length + qtyLabel.length + sum.length + 2 > cols) {
       add(place)
@@ -154,12 +154,21 @@ export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: 
           decimal(b.adjustments.servicePaise),
         ),
       )
+    if (!b.inclusive) {
+      const rates = new Set(b.items.map(i=>Number(i.gst_percent)))
+      for (const rate of rates) {
+        const group=b.items.filter(i=>Number(i.gst_percent)===rate)
+        const suffix = ' ' + (rate / 2) + '%'
+        add(right(t.cgst + suffix,decimal(group.reduce((sum,i)=>sum+i.cgst_paise,0))))
+        add(right(t.sgst + suffix,decimal(group.reduce((sum,i)=>sum+i.sgst_paise,0))))
+      }
+    }
     add(right(t.round, decimal(b.round_off_paise)))
     add('-------------'.padStart(cols), 'short')
     add(decimal(b.total_paise).padStart(cols), 'grand')
     add('-------------'.padStart(cols), 'short')
     add(b.inclusive ? '*** Including GST ***' : '*** GST added ***', 'heading')
-    for (const row of summary(b)) add(row)
+    if (b.inclusive) for (const row of summary(b)) add(row)
     add(t.received + ' ' + decimal(b.amount_received_paise))
     add(t.change + ' ' + decimal(b.amount_received_paise - b.total_paise))
     add(

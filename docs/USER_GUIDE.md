@@ -1,72 +1,33 @@
-# Hotel restaurant POS
+# Restaurant billing user guide - 1.7.0
 
-For first use, follow the [portable setup guide](SETUP.md). Afterwards, open **Sweet Stall Billing.exe** in the application folder. Keep the app and its Data folder together.
-
-## Biller
-
-1. At **Who is billing?**, choose **Biller**, select your name and enter your personal PIN. Check your name and staff number in the header. Use **Switch Biller** before handing over the till.
-2. Choose Restaurant or Parcel. Enter an item code or search by name. Tap a product or press Enter for an exact match. Enter the quantity and press Enter to return to search.
-3. For a kg rate, enter `0.250` for 250 g. For a 100 g rate, enter `2.5` for 250 g. Pieces and plates require whole numbers. Use the bin button to remove an item.
-4. Check the tax, round-off and total. Choose **Cash**, **UPI** or **Card**. Leave **Amount received** empty for exact payment or enter the amount to calculate change.
-5. Press **Generate Bill** once. The app saves the bill, then sends customer, kitchen and audit copies in that order. The kitchen copy omits prices.
-6. If printing fails, check the queue, paper, power and connection. Press **Retry print** while the confirmation is open. It resumes at the failed copy. Never create a second sale to replace a printout. An admin can reprint a saved bill later.
-7. Use **My bills today** to review your own sales. Ask an admin to correct a saved bill.
-
-| Key | Action |
-| --- | --- |
-| F2 or F5 | Start a new bill |
-| F3, F9 or F12 | Save and print |
-| Esc | Cancel the current bill or close a dialog |
-| Delete | Remove the selected item when outside an input |
-
-The register locks after the configured idle period. Sign back in with the same account to resume unsaved items during the same app session. Recheck prices and re-enter payment details. Five failed attempts lock an account for five minutes.
+## Opening and closing
+Windows is the host. Billing works offline with phone sharing stopped. Complete first-run shop details and admin password, store the recovery key separately, then add cashier and supplier accounts. Switch Biller when handing over the till. Five wrong attempts lock an account for five minutes; idle cashier sessions lock automatically.
 
 ## Admin
+Manage cashiers under Billers and suppliers under Dining room. Set each PIN privately. Add dishes with a code, category (including your own names), unit, inclusive price, combined GST percentage, HSN, availability and optional PNG/JPEG/WebP photo up to 2 MB. Missing photos have a placeholder. GST defaults to 5% combined: 2.5% CGST and 2.5% SGST. A 50.00 item has taxable 47.62 and tax 1.19 each. Changes affect new bills; saved bill lines retain snapshots.
 
-### People and products
+Configure shop, receipt printer, 58/80 mm width, customer and shop copy counts, separate KOT printer, backup folder, Windows startup and terminal settings. Use Test Print before trading. PDF receipt output saves files instead of paper. Customer and shop copies default to one each; KOT is separate.
 
-- Open **Billers** and choose **Add biller**. Assign a name and a four- to six-digit PIN. To reset a PIN, edit the biller. Clear **Active** to disable access. Only billers without bills or KOTs can be deleted.
-- In **Products**, enter the name, category, selling unit, rupee price, GST percentage and HSN. Add a kitchen note and enable **Quick tap** for frequent items. Clear **Active** to retire a product.
-- Confirm GST rates and HSN codes with your accountant. Existing bills retain the original rates and tax.
+## Cashier
+Choose dine-in (Restaurant) or Parcel, location and table. Search by code/name or choose a category and tap image tiles. Use +/- or quantity fields; weight units accept decimals. F2 starts a bill, F9 saves/prints, Esc cancels and Delete removes the selected row. Confirm discarding unsaved work.
 
-### Correct a sale
+Guest orders appear pending in the inbox. Accept or reject them. Load a table to combine all accepted unbilled orders. If the table changes, reload before saving; the host rejects stale or repeated settlement. Supplier orders are accepted immediately.
 
-Open **Bills**, search by bill number or biller and select the bill number.
+For cash, enter the amount received and check change. Short payment is rejected. For UPI/Card, the saved total is sent to the configured terminal; do not type an amount on the device. The default SIMULATOR is for testing and does not collect money. Configure Paytm with merchant ID and COM port before live use.
 
-- **Edit** lets you replace items or change quantities. Review the new total and the amount to collect or refund. Enter a reason and save. Expand **Previous versions** to see the old bill.
-- **Void bill** requires a reason. Voided bills stay in the audit register and leave sales totals. Use **Restore** to return a bill to active sales.
-- **Reprint** sends three copies marked **DUPLICATE COPY**. Review **Activity log** for the operator, time, reason and recorded changes.
+A pending payment is not a sale in totals. Use Check status after interruption. Retry first queries the same attempt ID and permits another charge only after confirmed decline/not-found. An admin may confirm manually with a reference; this is logged and marked in reports. Do not create another bill for an uncertain charge.
 
-### Review sales
+A saved bill gets its annual number (for example 270001). Numbering continues through the year, grows past 9999 and starts a new series each year. Legacy SS numbers remain unchanged. Printer errors do not undo a sale. Retry print resumes the saved copy plan; inspect physical output after power failure to avoid an extra paper copy.
 
-**Dashboard** opens on today. Change the date to review payments, billers and products. **Monthly audit** includes every status. Filter by biller, payment or status. Generated counts include voids. Sales and GST exclude voids. Check missing numbers before closing the month. Excel and PDF exports cover the full month, including voided rows with their status and reason.
+## Suppliers, guests and kitchen
+Connect phones to the shop Wi-Fi. Admin starts sharing on the fixed private host IP and displays the daily supplier pairing QR. Install RestaurantSupplier.apk on Android 8 or later, scan pairing, then sign in with your own name/PIN. Pairing and sessions expire at India-local midnight; restart also requires supplier sign-in. The APK is development-signed pending the shop's release signing identity.
 
-### Recover access
+Print/save a fixed QR for each table with the adjacent Wi-Fi join QR. Guests browse available dishes and submit without payment. Kitchen staff use the private kitchen screen to move accepted orders through Preparing and Ready. Service staff mark Served. Billing claims the orders so they cannot be billed twice.
 
-On the admin sign-in screen, choose **Forgot password?** Enter the recovery key and a new password twice. Store the new key immediately. The old key expires. There is no universal password. If both the key and password are lost, preserve the existing database and backups before seeking support.
+## Corrections and reports
+Admin can edit with a reason (previous revision retained and collect/refund difference shown), void with a reason, restore or reprint with DUPLICATE COPY. Bills and activity logs are never deleted. A voided bill keeps its linked table orders claimed.
 
-See [Installation and setup](SETUP.md) for printers and backups.
+Reports offer today, last N days, month/selected date and custom range. Filter staff/payment/status, sort by number/amount/cashier and optionally show item details. Rows group by day. Sales exclude voided and unpaid bills. CGST, SGST, cash/UPI/card, dine-in/parcel and per-cashier totals are shown. Preview, PDF and Excel use the selected data. Manual confirmations are identified. Sequence gaps include reserved numbers after restoration.
 
-## Pending print jobs
-
-A failed print does not lose the bill. Use Retry print on the saved receipt, or Bills waiting to print on the register. Admins see the queue on Bills. The queue survives restarting the app and resumes with the first copy not yet acknowledged. After a timeout or power loss, check the physical output and Windows queue before retrying because acknowledgement may have been interrupted. Backup restoration clears old pending print jobs; use admin Reprint if a restored bill needs printing.
-
-## New Sri Balaji Bhavan sales entry
-
-New shops start with editable Mangadu contact details. For an existing shop, Admin can fill the restaurant details in Shop settings and save after checking the phone number and entering the correct GSTIN. Existing records stay in place. The product list starts empty. Enter your own codes, items and prices in Products.
-
-Choose Restaurant or Parcel and enter location, table, steward, number of persons and optional kitchen order ticket (KOT). Enter a code such as G0004 and press Enter, type the quantity, then press Enter for the next item. F7 removes the selected row. F5 starts a new sale. F3, F9 and F12 each save and print the current sale. F6 and F8 open today's bills for search. F10 signs out. Admin can also search by the new G reference. The original SS identifier remains on audit records. G numbers start from this register's issued count, without importing the old machine's history.
-
-Discounts and service charges default to zero. Admin can set percentages under Billing preferences. A diamond marks products excluded from discount. The service charge applies after discounts. Line amounts include these adjustments and GST. The restaurant receipts retain tax and settlement details. A physical printer is required to verify paper feed and cutting.
-
-## Dining room service
-
-**Admin.** Follow [Connect the dining room](SETUP.md#connect-the-dining-room). The menu starts empty. Once the owner supplies a batch, use **Products** to manage approved dishes. Mark each dish **Active** and **Available on guest and waiter menus** to publish. Clear availability for a sold-out dish. Both screens update automatically. Clear **Active** to remove it from counter sales too.
-
-**Guest.** Scan the QR displayed at your table on the hotel network. The page shows only available dishes and their prices. No sign-in is needed.
-
-**Waiter.** Scan **Waiter access** once per sharing session. At the table, scan its fixed QR using the same browser, check its displayed label and enter your name. Search or scroll, tap **Add**, adjust quantities and tap **Review order**. Check the table and send to the cashier. Wait for the order number. If confirmation is missing, use **Retry order** on the same screen. If you closed the page, check with the cashier before sending again.
-
-**Cashier.** Sign in as a biller. Open **Waiter orders** in the header. Check the table, waiter, quantities and notes, then press **Print KOT**. If the ticket fails, check the kitchen queue and paper before **Retry print**. Acknowledged orders appear in **Sent today**.
-
-Phase 1 ends at kitchen dispatch. Customer settlement stays in the existing sales screen and requires separate entry. The usual bill still includes a kitchen copy. Keep that copy at the counter for an order already sent to the kitchen.
+## Backup and recovery
+Choose a backup folder on another drive. Automatic daily and manual snapshots retain the newest 30 matching files. Use Backup now after closing sales. Restore checks integrity, creates a safety copy and logs you out; resolve pending terminal payments first. Later sales are absent after restoration, while already issued number counters remain reserved. Restore clears old print jobs. Keep the safety copy for reconciliation. Use the setup recovery key for forgotten admin password; admin resets staff PINs.

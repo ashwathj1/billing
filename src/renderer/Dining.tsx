@@ -1,3 +1,4 @@
+import { Suppliers } from './Suppliers'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, ChefHat, Plus, Printer, Wifi, WifiOff } from 'lucide-react'
 import QRCode from 'qrcode'
@@ -37,10 +38,12 @@ export function Dining() {
   const table = active.find((x) => x.id === selected) ?? active[0]
   const tableUrl = data.url + (table?.path ?? '')
   const local = data.url.startsWith('http://127.')
+  const wifiEscape=(v:string)=>v.replace(/[\\;,:"]/g, character => '\\'+character)
+  const wifiQr='WIFI:T:WPA;S:'+wifiEscape(data.wifi.ssid)+';P:'+wifiEscape(data.wifi.password)+';;'
   return (
     <section className="stack">
       <div>
-        <h1>{t.dining}</h1>
+        <h1>{t.dining}</h1><Suppliers/>
         <p className="page-hint">{t.diningHint}</p>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -52,6 +55,12 @@ export function Dining() {
           </h2>
           {data.url ? (
             <>
+              <details>
+                <summary>Kitchen screen</summary>
+                <p>Open this private link on the kitchen device. Staff can mark orders preparing and ready.</p>
+                <label>Private kitchen link<input readOnly value={data.kitchen} onFocus={e=>e.target.select()} /></label>
+                <Code label="Kitchen screen" url={data.kitchen} />
+              </details>
               <div className="tabs">
                 <button aria-pressed={!staff} onClick={() => showStaff(false)}>
                   {t.guestQr}
@@ -75,6 +84,13 @@ export function Dining() {
               {(staff || table) && (
                 <Code url={staff ? data.waiter : tableUrl} label={staff ? t.staffQr : t.guestQr} />
               )}
+              {!staff && data.wifi.ssid && <div><p>Join {data.wifi.ssid}</p><Code url={wifiQr} label="Join shop Wi-Fi"/></div>}
+              {staff && (
+                <label>
+                  {t.waiterLink}
+                  <input readOnly value={data.waiter} onFocus={(e) => e.target.select()} />
+                </label>
+              )}
               {!staff &&
                 (table ? (
                   <button
@@ -82,16 +98,18 @@ export function Dining() {
                       const canvas = document.createElement('canvas')
                       await QRCode.toCanvas(canvas, tableUrl, { width: 640, margin: 4 })
                       const sheet = document.createElement('canvas')
-                      sheet.width = 640
+                      sheet.width = data.wifi.ssid ? 1280 : 640
                       sheet.height = 720
                       const ctx = sheet.getContext('2d')!
                       ctx.fillStyle = 'white'
-                      ctx.fillRect(0, 0, 640, 720)
+                      ctx.fillRect(0, 0, sheet.width, 720)
+                      if(data.wifi.ssid) { const wifi=document.createElement('canvas'); await QRCode.toCanvas(wifi,wifiQr,{width:640,margin:4});ctx.drawImage(wifi,640,0) }
                       ctx.drawImage(canvas, 0, 0)
                       ctx.fillStyle = 'black'
                       ctx.font = 'bold 38px sans-serif'
                       ctx.textAlign = 'center'
                       ctx.fillText(t.table + ' ' + table.label, 320, 685, 610)
+                      if(data.wifi.ssid) ctx.fillText('Wi-Fi: '+data.wifi.ssid,960,685,610)
                       const a = document.createElement('a')
                       a.href = sheet.toDataURL()
                       a.download = 'Table-' + table.label + '.png'
@@ -191,16 +209,18 @@ export function Inbox() {
   const [open, show] = useState(false)
   const [sent, tab] = useState(false)
   const [error, fail] = useState('')
+  const [output, note] = useState('')
   const [printing, print] = useState(0)
   useEffect(() => window.stall.onIncoming(reload), [reload])
-  const pending = list?.filter((x) => !x.sent_at) ?? []
-  const done = list?.filter((x) => x.sent_at).reverse() ?? []
+  const pending = list?.filter((x) => !x.sent_at && x.stage !== 'Served') ?? []
+  const done = list?.filter((x) => x.sent_at || x.stage === 'Served').reverse() ?? []
   const rows = sent ? done : pending
   async function send(id: number) {
     print(id)
     fail('')
     try {
-      await call('sendTicket', id)
+      const pdf=await call('sendTicket', id)
+      note(pdf ? t.pdfSaved+pdf : t.printed)
     } catch (e) {
       fail(message(e))
     } finally {
@@ -236,6 +256,7 @@ export function Inbox() {
                 {error} {t.retryHint}
               </p>
             )}
+            {output && <p className="notice" role="status">{output}</p>}
             {!rows.length && <p className="notice">{sent ? t.noTickets : t.noOrders}</p>}
             {rows.map((o) => (
               <article key={o.id} className="card stack">
@@ -249,7 +270,7 @@ export function Inbox() {
                   </b>
                 </div>
                 <p>
-                  {o.waiter} · {o.created_at.slice(0, 16).replace('T', ' ')}{' '}
+                  {o.customer ? 'Customer ' + o.customer : 'Waiter ' + o.waiter} / {o.service} / {o.stage} · {o.created_at.slice(0, 16).replace('T', ' ')}{' '}
                   {o.ticket && ' · ' + t.ticket + ' #' + o.ticket}
                 </p>
                 {o.lines.map((l, i) => (
@@ -260,16 +281,18 @@ export function Inbox() {
                     {l.kitchen_note && <p>{l.kitchen_note}</p>}
                   </div>
                 ))}
+                {o.status === 'PENDING' && <button onClick={async()=>{ const reason=prompt('Reason for rejection'); if(reason) try { await call('rejectOrder',{id:o.id,reason}); reload() } catch(e){fail(message(e))} }}>Reject order</button>}
+                {!o.bill_id && !['PENDING','REJECTED'].includes(o.status) && <button onClick={()=>{show(false);window.dispatchEvent(new CustomEvent('load-table',{detail:o.table_id}))}}>Load table into bill</button>}
                 {o.status === 'PENDING' && (
-                  <button className="primary" onClick={async () => { await call('acceptOrder', o.id); reload() }}>Accept customer order</button>
+                  <button className="primary" onClick={async () => { try { await call('acceptOrder', o.id); reload() } catch(e) { fail(message(e)) } }}>Accept customer order</button>
                 )}
                 {o.sent_at ? (
                   <b className="flex gap-2 text-wine">
                     <ChefHat />
-                    {t.printed} · {o.sent_at.slice(11, 16)}
+                    Ticket issued · {o.sent_at.slice(11, 16)}
                   </b>
                 ) : (
-                  <button disabled={!!printing || o.status === 'PENDING'} className="primary" onClick={() => send(o.id)}>
+                  <button disabled={!!printing || ['PENDING','REJECTED'].includes(o.status)} className="primary" onClick={() => send(o.id)}>
                     <Printer />
                     {printing === o.id ? t.printing : o.ticket ? t.retry : t.sendKitchen}
                   </button>

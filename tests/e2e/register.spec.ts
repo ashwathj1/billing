@@ -22,6 +22,7 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
     await fill('Phone', '1234567890')
     await fill('Admin password', 'LocalTestPass')
     await fill('Confirm password', 'LocalTestPass')
+    await p.getByLabel(/Include vegetarian/).uncheck()
     await button('Create shop').click()
     await button('I saved my key').click()
     await fill('Admin password', 'LocalTestPass')
@@ -92,19 +93,20 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
         ),
       ),
     ).toBe(true)
-    await p.getByRole('button', { name: /Fixture 0/ }).click()
+    await p.getByRole('button', { name: 'Add Fixture 0' }).click()
     await fill('Quantity', '0.250')
-    await expect(p.getByRole('button', { name: /Generate Bill/ })).toBeEnabled()
+    await expect(p.getByRole('button', { name: /Save PDF|Save & print/ })).toBeEnabled()
     await p.screenshot({ path: testInfo.outputPath('billing.png') })
     const windowHandle = await app.browserWindow(p)
     await windowHandle.evaluate((w) => w.setSize(1024, 730))
-    await expect(p.getByRole('button', { name: /Generate Bill/ })).toBeInViewport()
+    await expect(p.getByRole('button', { name: /Save PDF|Save & print/ })).toBeInViewport()
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
       true,
     )
     await p.screenshot({ path: testInfo.outputPath('billing-small.png') })
-    await p.keyboard.press('F9')
-    await expect(p.getByText(/SS-\d+-0001/)).toBeVisible()
+    await fill('Amount received', '200')
+      await p.keyboard.press('F9')
+    await expect(p.getByRole('dialog').getByText(/\d{2}0001.*ACTIVE/)).toBeVisible()
     await expect(p.getByRole('dialog').getByText(/Uma/)).toBeVisible()
     await button('New bill').click()
     await app.close()
@@ -113,7 +115,7 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
     await again.getByLabel('Personal PIN').fill('1501')
     await again.getByRole('button', { name: 'Sign in' }).click()
     await again.getByText('My bills today').click()
-    await expect(again.locator('summary').filter({ hasText: /SS-\d+-0001/ })).toBeVisible()
+    await expect(again.locator('summary').filter({ hasText: /\d{2}0001/ })).toBeVisible()
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })

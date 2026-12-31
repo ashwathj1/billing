@@ -1,3 +1,4 @@
+import { Payments } from './Payments'
 import React, { useState } from 'react'
 import { Bill, Cart, RecordRow, reasons } from '../shared/bill'
 import { money } from '../shared/money'
@@ -89,6 +90,12 @@ function Inspect({ id, close, reload }: { id: number; close: () => void; reload:
     b: await call('bill', id),
     history: await call('history', id),
   }))
+  const [notice, notify] = useState('')
+  async function printBill(action:'reprint'|'retry') {
+    const result = await call(action,id)
+    fail(result.failure)
+    notify(result.failure ? '' : result.pdf ? t.pdfSaved + result.pdf : t.allCopiesSent)
+  }
   const [edit, set] = useState(false),
     [why, reason] = useState<(typeof reasons)[number]>(),
     [failure, fail] = useState(''),
@@ -132,17 +139,18 @@ function Inspect({ id, close, reload }: { id: number; close: () => void; reload:
             )}
             <button
               disabled={busy}
-              onClick={() => run(async () => fail((await call('reprint', id)).failure))}
+              onClick={() => run(()=>printBill('reprint'))}
             >
               {t.reprint}
             </button>
           </div>
+          {notice && <p className="notice" role="status">{notice}</p>}
           {failure && (
             <p role="alert">
               {failure}{' '}
               <button
                 disabled={busy}
-                onClick={() => run(async () => fail((await call('retry', id)).failure))}
+                onClick={() => run(()=>printBill('retry'))}
               >
                 {t.retry}
               </button>
@@ -228,7 +236,7 @@ export function Bills() {
   const [rows, reload] = useLoad(() => call('find', text), [text])
   return (
     <section className="stack">
-      <h1>{t.bills}</h1>
+      <h1>{t.bills}</h1><Payments admin/>
       <PrintQueue />
       <input placeholder={t.find} value={text} onChange={(e) => set(e.target.value)} />
       <Rows rows={rows ?? []} reload={reload} />

@@ -1,4 +1,4 @@
-import { z } from 'zod'
+﻿import { z } from 'zod'
 import { id, Product } from './model'
 
 export const tableLabel = z
@@ -24,13 +24,23 @@ export const submission = z
       .max(100),
   })
   .strict()
-export type Submission = z.infer<typeof submission>
+export const customerRequest = submission.omit({ waiter: true }).extend({
+  customer: submission.shape.waiter,
+  service: z.enum(['Dine-in','Takeaway']),
+}).strict()
+export type CustomerRequest = z.input<typeof customerRequest>
+export type Submission = z.input<typeof submission>
 export type DiningTable = { id: number; label: string; active: number }
-export type Dish = Pick<Product, 'id' | 'name' | 'category' | 'unit' | 'price_paise'>
-export type Menu = { name: string; dishes: Dish[] }
+export type Dish = Pick<Product, 'id' | 'name' | 'category' | 'unit' | 'price_paise' | 'gst_percent' | 'exempt' | 'photo'>
+export type Menu = { name: string; dishes: Dish[]; inclusive: boolean; discount: string; serviceCharge: string }
 export type DiningOrder = {
   id: number
   label: string
+  table_id: number
+  bill_id: number | null
+  customer: string
+  service: 'Dine-in' | 'Takeaway'
+  stage: 'New' | 'Preparing' | 'Ready' | 'Served'
   waiter: string
   created_at: string
   ticket: number | null
@@ -39,3 +49,4 @@ export type DiningOrder = {
   status: 'PENDING' | 'ACCEPTED' | 'READY' | 'SERVED' | 'REJECTED'
   lines: { name: string; qty: number; unit: string; kitchen_note: string }[]
 }
+

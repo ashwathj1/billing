@@ -3,6 +3,15 @@ import { z } from 'zod'
 export const id = z.number().int().positive().safe()
 export const name = z.string().trim().min(1).max(80)
 export const shop = z.object({
+  customerCopies: z.number().int().min(1).max(5).default(1),
+  shopCopies: z.number().int().min(0).max(5).default(1),
+  terminal: z.enum(['simulator','paytm']).default('simulator'),
+  merchantId: z.string().max(100).default(''),
+  comPort: z.string().max(30).default(''),
+  simulatorOutcome: z.enum(['success','decline','timeout','disconnect']).default('success'),
+  autoStart: z.boolean().default(true),
+  wifiSsid: z.string().max(100).default(''),
+  wifiPassword: z.string().max(100).default(''),
   name,
   address: z.string().trim().min(1).max(250),
   phone: z.string().trim().min(1).max(25),
@@ -33,8 +42,8 @@ export function now(ms = Date.now()) {
 export function today() {
   return now().slice(0, 10)
 }
-export const categories = ['Main dishes', 'Meals', 'Beverages'] as const
-export const units = ['kg', '100g', 'piece', 'plate'] as const
+export const categories = ["Tiffin","Breakfast","Lunch","Dosa & uthappam","Meals","Rice & biryani","Soups & starters","Indian breads","Main dishes","Fried rice & noodles","Evening tiffin","Desserts","Beverages"] as const
+export const units = ['kg', '100g', 'piece', 'plate', 'serving'] as const
 export const product = z.object({
   code: z
     .string()
@@ -44,7 +53,8 @@ export const product = z.object({
     .optional(),
   id: id.optional(),
   name,
-  category: z.enum(categories),
+  category: z.string().trim().min(1).max(40),
+  photo: z.string().max(2800000).regex(/^(?:data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+)?$/).optional(),
   unit: z.enum(units),
   price_paise: z.number().int().positive().max(100000000),
   gst_percent: z.string().regex(/^(?:\d{1,2}(?:\.\d{1,2})?|100(?:\.00?)?)$/),

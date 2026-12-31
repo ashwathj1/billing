@@ -1,0 +1,1 @@
+{"name":"restaurant-supplier","version":"1.0.0","private":true,"scripts":{"build":"vite build","android":"npm run build && cap sync android"},"dependencies":{"@capacitor/android":"^8.7.2","@capacitor/barcode-scanner":"^3.2.0","@capacitor/cli":"^8.7.2","@capacitor/core":"^8.7.2","vite":"^6.4.6"}}

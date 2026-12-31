@@ -1,14 +1,27 @@
 # Hotel restaurant POS
 
-Phase 1 adds local phone ordering, a live cashier inbox, kitchen tickets and a read-only QR menu to the existing Windows register. The menu starts empty. See the [architecture and schema](docs/HOTEL_POS.md), [setup](docs/SETUP.md#connect-the-dining-room) and [staff guide](docs/USER_GUIDE.md#dining-room-service).
+## Fixed prices and receipt output
 
-Run `npm install` and `npm run dev` for this source version. Existing packaged releases predate these changes.
+Enter a base price in Products and use the **combined** GST percentage. The sample menu uses 10% for the requested 5% CGST and 5% SGST split. Leave **Prices include GST** unchecked. A 100.00 base adds 5.00 CGST and 5.00 SGST for 110.00 due. New exclusive bills retain paise. Confirm rates, HSN and registration details before live use.
+
+Without a connected printer, choose **Save PDF files** under **Admin > Shop settings > Receipt printer**. Choose 58 mm and press **Test Print**, then **Open receipt folder**. Save changes. Each sale generates customer, kitchen and audit copies. A separate kitchen printer receives its copy if configured. Saving a PDF does not send paper to a printer.
+
+For thermal output, install the printer driver and print a Windows test page. Refresh the printer list, select the physical queue, test it and save changes. Retry pending paper jobs only after selecting that queue. An existing bill retains its saved tax amounts.
+
+## Vegetarian menu and local ordering
+
+1. On new installations, leave **Include vegetarian menu** selected. On existing registers, choose **Products** then **Add vegetarian menu** to add missing items. Review the 163 dishes across 11 categories. Prices are examples in rupees. The default combined GST is 10% and HSN is marked REVIEW. Confirm prices, tax settings and availability before taking orders.
+2. In **Dining room**, add your table numbers, select the PC's private network address and choose **Start sharing**. Keep the PC awake and use a trusted local network. Traffic uses HTTP. Keep staff links private and never forward port 47820 to the internet.
+3. Under **Guest menu**, select each table, choose **Save table QR** and place the sign at the matching table. Anyone with that link on the network can send an order to that table. Guests enter a name, choose dishes and quantities, select dine-in or takeaway, review the subtotal and tap **Place order**. Use the order number to identify the request.
+4. Open the private **Kitchen screen** link on the kitchen device. The kitchen receives requests immediately and chooses **Start preparing**, then **Mark ready**. Give waiters the separate **Waiter access** link. Waiters can take orders by table number and open **Ready for service** to match the name, table and order number before marking served or collected. Refresh both private links after restarting sharing.
+5. Sign in as a biller and open **Orders**. Printing a KOT is optional. Match the order with the live kitchen screen to avoid cooking twice. At payment, enter the items in Sales Entry and record the payment separately. A phone request never creates a paid sale.
+
 
 ## Open or install
 
 **Double-click `Setup.exe` in the main folder. Keep `Register.zip` beside it.** Setup extracts a `Sweet Stall Billing` folder alongside itself. Open `Sweet Stall Billing/Sweet Stall Billing.exe` for later launches. Setup leaves an existing application folder untouched.
 
-For this workspace, the ready-to-run setup files are in **`W:\billing-software`**. A build also places `Setup.exe` and `Register.zip` in this source folder and creates `dist/SweetStallBilling-Portable-1.3.0.zip` for distribution.
+For this workspace, the ready-to-run setup files are in **`W:\billing-software`**. A build also places `Setup.exe` and `Register.zip` in this source folder and creates `dist/SweetStallBilling-Portable-1.6.0.zip` for distribution.
 
 Open the register to complete shop setup and store the admin recovery key safely.
 
@@ -18,7 +31,7 @@ Open the register to complete shop setup and store the admin recovery key safely
 2. Sign in as Admin and open **Shop settings → Receipt printer**.
 3. Choose the actual thermal printer by name and select **58** for the small roll. New shops default to 58 mm; 80 mm is also supported. Existing settings are preserved.
 4. Press **Test Print**. This tests the settings currently shown, even before saving. Then click **Save changes**.
-5. Sign in as a biller, add items, enter quantity/weight and payment, then press **Generate Bill** (F9).
+5. Sign in as a biller, add items, enter quantity/weight and payment, then press **Save PDF** or **Save & print** (F9).
 
 Each sale is saved before printing customer, kitchen and audit copies. The kitchen copy has no prices. If printing fails, use **Retry print** or **Bills waiting to print**. Pending jobs survive a restart and resume after the last confirmed copy. Admins can retry pending jobs from **Bills**. Check the Windows queue before retrying after a timeout or power failure, since a printer may have received a job without confirming it.
 
@@ -46,7 +59,7 @@ The dependency lockfile pins the tested versions. Electron 45.8.2 uses better-sq
 
 If your terminal has `ELECTRON_RUN_AS_NODE=1`, remove that variable before launching Electron. The development app stores data separately from packaged installations.
 
-### Verification for 1.3.0
+### Verification for 1.6.0
 
 - Unit tests cover billing/GST, role checks, backups, migrations, printing errors and durable retries.
 - Electron end-to-end tests cover setup, staff/products, checkout, restart persistence and retrying a failed print after restart.
@@ -65,8 +78,8 @@ Sign in as Admin and open **Billers → Add biller**. Enter a unique name and a 
 
 ## New Sri Balaji Bhavan sales entry
 
-New shops start with editable Mangadu contact details. For an existing shop, Admin can fill the restaurant details in Shop settings and save after checking the phone number and entering the correct GSTIN. Existing records stay in place. The product list starts empty. Enter your own codes, items and prices in Products.
+New shops start with editable Mangadu contact details. For an existing shop, Admin can fill the restaurant details in Shop settings and save after checking the phone number and entering the correct GSTIN. Existing records stay in place. Review the editable vegetarian menu in Products.
 
 Choose Restaurant or Parcel and enter location, table, steward, number of persons and optional kitchen order ticket (KOT). Enter a code such as G0004 and press Enter, type the quantity, then press Enter for the next item. F7 removes the selected row. F5 starts a new sale. F3, F9 and F12 each save and print the current sale. F6 and F8 open today's bills for search. F10 signs out. Admin can also search by the new G reference. The original SS identifier remains on audit records. G numbers start from this register's issued count, without importing the old machine's history.
 
-Discounts and service charges default to zero. Admin can set percentages under Billing preferences. A diamond marks products excluded from discount. The service charge applies after discounts. Line amounts include these adjustments and GST. The restaurant receipts retain tax and settlement details. A physical printer is required to verify paper feed and cutting.
+Discounts and service charges default to zero. Admin can set percentages under Billing preferences. A diamond marks products excluded from discount. The service charge applies after discounts. The default line amounts reflect adjustments before GST. The restaurant receipts retain tax and settlement details. A physical printer is required to verify paper feed and cutting.

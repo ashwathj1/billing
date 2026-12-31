@@ -1,9 +1,16 @@
+import { printPlan } from './migrations/012'
+import { menuImages } from './migrations/011'
+import { payments } from './migrations/010'
+import { suppliers } from './migrations/009'
+import { orderBilling } from './migrations/008'
+import { inclusiveMenu } from './migrations/007'
+import { service } from './migrations/005'
 import { dining } from './migrations/004'
 import { en as labels } from '../../shared/en'
 import { salesEntry } from './migrations/003'
 import Database from 'better-sqlite3'
 import { schema } from './migrations/001'
-import { orderFlow } from './migrations/005'
+import { unifyDining } from './migrations/006'
 import { printJobs } from './migrations/002'
 import { now, Shop, User } from '../../shared/model'
 export type DB = Database.Database
@@ -16,11 +23,18 @@ export function open(file: string) {
   return db
 }
 export function migrate(db: DB) {
-  const migrations = [schema, printJobs, salesEntry, dining, orderFlow]
+  const migrations = [schema, printJobs, salesEntry, dining, service]
   const version = Number(db.pragma('user_version', { simple: true }))
-  if (version < 0 || version > migrations.length) throw Error(labels.unsupported)
+  if (version < 0 || version > 12) throw Error(labels.unsupported)
   db.transaction(() => {
     for (const sql of migrations.slice(version)) db.exec(sql)
+    if (version < 6) unifyDining(db)
+    if (version < 7) db.exec(inclusiveMenu)
+    if (version < 8) db.exec(orderBilling)
+    if (version < 9) db.exec(suppliers)
+    if (version < 10) db.exec(payments)
+    if (version < 11) db.exec(menuImages)
+    if (version < 12) db.exec(printPlan)
   })()
 }
 export function setting(db: DB, key: string) {

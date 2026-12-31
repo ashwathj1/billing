@@ -23,7 +23,7 @@ function Login({ state, refresh }: { state: State; refresh: () => void }) {
   }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const { name, address, phone, secret, confirm, id, key } = data(e.currentTarget)
+    const { name, address, phone, secret, confirm, id, key, vegetarian } = data(e.currentTarget)
     wait(true)
     fail('')
     try {
@@ -31,7 +31,7 @@ function Login({ state, refresh }: { state: State; refresh: () => void }) {
         if (secret !== confirm) throw Error(t.mismatch)
         setKey(
           setup
-            ? await call('setup', { shop: { name, address, phone }, password: secret })
+            ? await call('setup', { shop: { name, address, phone }, vegetarian: !!vegetarian, password: secret })
             : await call('recover', { password: secret, key }),
         )
       } else {
@@ -71,6 +71,7 @@ function Login({ state, refresh }: { state: State; refresh: () => void }) {
             {setup ? (
               <>
                 <p>{t.setupHint}</p>
+                <label><input type="checkbox" name="vegetarian" defaultChecked /> Include vegetarian menu with sample prices. Review GST and HSN before sales.</label>
                 <Field
                   name="name"
                   defaultValue={t.restaurantName}

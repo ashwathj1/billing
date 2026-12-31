@@ -1,6 +1,8 @@
+import { SharingStore } from './services/sharing'
+import { powerSaveBlocker } from 'electron'
 import { Phones } from './services/phones'
 import { saveRegister } from './export'
-import { printer } from './printer'
+import { printer,openReceipts } from './printer'
 import { daily } from './services/backup'
 import { expire } from './services/session'
 import { en } from '../shared/en'
@@ -8,7 +10,7 @@ import { app, BrowserWindow, ipcMain, dialog } from 'electron'
 import { dirname, join } from 'node:path'
 import { mkdirSync, realpathSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { open } from './db'
+import { open, settings } from './db'
 import { Context, dispatch } from './ipc'
 if (app.isPackaged) {
   try {
@@ -26,7 +28,11 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else
   app.whenReady().then(async () => {
     const file = join(app.getPath('userData'), 'register.sqlite')
-    const c: Context = { db: open(file), saveRegister }
+    const c: Context = { db: open(file), saveRegister, terminalPath: app.isPackaged ? join(process.resourcesPath,'terminal-helper','TerminalHelper.exe') : join(app.getAppPath(),'terminal-helper','bin','TerminalHelper.exe') }
+    function startupPreference() {
+      if (app.isPackaged) app.setLoginItemSettings({openAtLogin:settings(c.db).autoStart !== false,path:process.execPath})
+    }
+    if (c.db.prepare("SELECT id FROM users WHERE role='admin'").get()) startupPreference()
     const ui = join(__dirname, 'ui', 'index.html')
     const win = new BrowserWindow({
       width: 1420,
@@ -41,15 +47,24 @@ else
         preload: join(__dirname, 'preload.cjs'),
       },
     })
+    let keepAwake: number | undefined
     c.phones = new Phones(c, join(__dirname, 'phone'), () => {
       if (c.user?.role === 'biller' && !win.isDestroyed()) win.webContents.send('incoming')
+    },new SharingStore(join(app.getPath('userData'),'sharing.bin')),online=>{
+      if(online && keepAwake===undefined) keepAwake=powerSaveBlocker.start('prevent-app-suspension')
+      if(!online && keepAwake!==undefined) {
+        powerSaveBlocker.stop(keepAwake)
+        keepAwake=undefined
+      }
     })
+    if (c.db.prepare("SELECT id FROM users WHERE role='admin'").get()) c.phones.restore()
+    c.openReceipts = openReceipts
     c.printer = printer(win)
-    if (!app.isPackaged && process.env.STALL_TEST_DIR)
+    if (!app.isPackaged && process.env.STALL_TEST_DIR && !process.env.STALL_TEST_PDF)
       c.printer = {
         list: async () => ['Test thermal printer'],
         send: async (copy) => {
-          if (process.env.STALL_TEST_PRINT_FAILURE === '1' && copy.title === en.kitchen)
+          if (process.env.STALL_TEST_PRINT_FAILURE === '1' && copy.title === en.auditCopy)
             throw Error('Test printer offline')
         },
       }
@@ -97,7 +112,7 @@ else
       try {
         if (expire(c)) win.webContents.send('locked')
         const value = await dispatch(c, method, input)
-        if (method === 'saveSettings') maintain()
+        if (method === 'saveSettings' || method === 'setup') { maintain(); startupPreference() }
         return { value }
       } catch (err) {
         const message = err instanceof Error ? err.message : en.failed
@@ -117,7 +132,7 @@ else
     win.on('closed', () => {
       clearInterval(timer)
       clearInterval(backupTimer)
-      c.phones?.stop()
+      c.phones?.shutdown()
       c.db.close()
     })
     app.on('second-instance', () => win.focus())

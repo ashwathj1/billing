@@ -60,15 +60,15 @@ it('respects GST mode and snapshots after later changes, groups tax and escapes 
   ]
   const { bill } = await routes.create(c, { items, payment: 'Cash', received: 11000 })
   expect(bill).toMatchObject({
-    total_paise: 10500,
-    cgst_paise: 250,
-    sgst_paise: 250,
+    total_paise: 10000,
+    cgst_paise: 238,
+    sgst_paise: 238,
     amount_received_paise: 11000,
   })
   const [customer] = copies(bill, settings(c.db))
   expect(customer.html).toContain('&lt;b&gt;Laddu')
-  expect(customer.html).toContain('Change 5.00')
-  expect(customer.rows.filter((r) => r.startsWith('CGST'))).toEqual(['CGST 2.50   SGST 2.50'])
+  expect(customer.html).toContain('Change 10.00')
+  expect(customer.rows.join(' ')).toMatch(/CGST 2.38.*SGST 2.38/)
   routes.logout(c, undefined)
   routes.login(c, { secret: options.password })
   routes.saveSettings(c, { ...settings(c.db), inclusive: true })

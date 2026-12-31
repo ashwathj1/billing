@@ -24,13 +24,13 @@ it('commits before print, resumes failed copy, isolates kitchen and logs duplica
   })
   expect(r.failure).toContain('offline')
   expect((await routes.retry(c, r.bill.id)).failure).toBe('')
-  expect(pages).toEqual(['CUSTOMER COPY', 'KITCHEN', 'AUDIT COPY'])
+  expect(pages).toEqual(['CUSTOMER COPY', 'SHOP COPY'])
   expect(() => routes.retry(c, r.bill.id)).toThrow()
   for (const width of [58, 80] as const) {
     const [customer, kitchen, audit] = copies(r.bill, {
       ...settings(c.db),
       width,
-    })
+    }, false, {width, kinds:['customer','kitchen','shop']})
     expect(kitchen.html).toContain('Fresh')
     expect(kitchen.html).not.toMatch(/50.00|100.00|GST|UPI/)
     expect(customer.html).toContain('CGST')
@@ -100,7 +100,7 @@ it('retains multiple failed jobs across restart and only lets their biller or ad
       titles.push(copy.title)
     }
     await routes.retry(c, first.bill.id)
-    expect(titles).toEqual(['KITCHEN', 'AUDIT COPY'])
+    expect(titles).toEqual(['SHOP COPY'])
     expect(routes.pendingPrints(c, undefined)).toHaveLength(1)
     routes.logout(c, undefined)
     routes.login(c, { secret: options.password })

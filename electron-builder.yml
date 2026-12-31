@@ -6,9 +6,19 @@ files:
   - out/**/*
   - package.json
 asar: true
+extraResources:
+  - from: terminal-helper/bin
+    to: terminal-helper
 asarUnpack:
   - node_modules/better-sqlite3/build/Release/*.node
   - node_modules/better-sqlite3/prebuilds/*.node
 npmRebuild: true
 win:
   executableName: Sweet Stall Billing
+nsis:
+  artifactName: SweetStallBilling-Setup-${version}.exe
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  deleteAppDataOnUninstall: false

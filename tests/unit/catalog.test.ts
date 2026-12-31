@@ -1,8 +1,9 @@
-import { it, expect, vi } from 'vitest'
+﻿import { it, expect, vi } from 'vitest'
 import { admin, item, register } from './helpers'
 import { dispatch, routes } from '../../src/main/ipc'
 it('denies all admin handlers directly', () => {
   const { c } = register()
+  expect(Object.keys(routes.output(c,undefined)).sort()).toEqual(['pdf','printer','terminal','width'])
   for (const k of Object.keys(routes)) {
     if (
       ![
@@ -11,13 +12,15 @@ it('denies all admin handlers directly', () => {
         'logout',
         'create',
         'own',
-        'inbox',
+        'inbox', 'pendingPayments', 'paymentStatus', 'retryPayment', 'acceptOrder', 'rejectOrder', 'tableCart',
         'sendTicket',
         'quote',
         'retry',
         'touch',
         'nextReference',
         'pendingPrints',
+        'output',
+        'sharingStatus',
       ].includes(k)
     )
       expect(() => dispatch(c, k), k).toThrow('Access denied')
@@ -45,3 +48,4 @@ it('manages staff and products, locks on attempt five and resets PIN', () => {
     /0011|4242|1111|hash/,
   )
 })
+

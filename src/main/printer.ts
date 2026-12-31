@@ -1,5 +1,5 @@
-import { BrowserWindow } from 'electron'
-import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { app, BrowserWindow, shell } from 'electron'
+import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
@@ -26,17 +26,40 @@ export async function documentWindow<T>(html: string, action: (w: BrowserWindow)
     await rm(folder, { recursive: true, force: true }).catch(() => {})
   }
 }
+export function pdfFolder() {
+  return join(app.getPath('userData'), 'Receipts')
+}
+export async function openReceipts() {
+  await mkdir(pdfFolder(), {recursive:true})
+  const error=await shell.openPath(pdfFolder())
+  if(error) throw Error(error)
+}
 export function printer(win: BrowserWindow): Printer {
   return {
     list: async () => (await win.webContents.getPrintersAsync()).map((p) => p.name),
     async send(copy, s) {
+      if (!s.printer || s.printer === 'Microsoft Print to PDF') {
+        return documentWindow(copy.html, async w => {
+          const height = await w.webContents.executeJavaScript('document.body.getBoundingClientRect().height')
+          const bytes = await w.webContents.printToPDF({
+            printBackground:true,
+            pageSize:{width:s.width / 25.4, height: Math.max(2, height / 96 + 10 / 25.4)},
+            margins:{top:0,bottom:0,left:0,right:0},
+          })
+          const label = (copy.fileName || copy.title).replace(/[^a-zA-Z0-9_-]/g,'-')
+          const folder = pdfFolder()
+          await mkdir(folder,{recursive:true})
+          await writeFile(join(folder,Date.now()+'-'+label+'.pdf'),bytes,{flag:'wx'})
+          return folder
+        })
+      }
       const printers = await win.webContents.getPrintersAsync()
       const selected = printers.find((p) => p.name === s.printer)
       if (!selected) throw Error(t.noPrinter)
-      if (/Microsoft Print to PDF|Microsoft XPS|OneNote|^Fax$/i.test(selected.name))
+      if (/Microsoft XPS|OneNote|^Fax$/i.test(selected.name))
         throw Error(t.virtualPrinter)
       if (s.raw) return spool(selected.name, copy.raw)
-      await documentWindow(copy.html, async (w) => {
+      return documentWindow(copy.html, async (w) => {
         w.setContentSize(Math.ceil((s.width * 96) / 25.4), 600)
         const height = await w.webContents.executeJavaScript(
           'document.body.getBoundingClientRect().height',
