@@ -15,3 +15,10 @@ asarUnpack:
 npmRebuild: true
 win:
   executableName: Sweet Stall Billing
+nsis:
+  artifactName: SweetStallBilling-Setup-${version}.exe
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  deleteAppDataOnUninstall: false

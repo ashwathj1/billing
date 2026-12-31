@@ -79,3 +79,6 @@ The cashier screen now has a left category rail and dish tiles alongside checkou
 
 ## Printing and selected reports
 New checkouts print one customer and one shop copy by default; counts are configurable. KOT is separate. Migration 12 preserves the old three-copy plan for pre-existing unfinished jobs. New jobs snapshot paper width and copy sequence. Reports group by day and share selected dates, filters, sorting and optional item details with preview/PDF/Excel. Manual confirmations are marked. The replaceable PDF HTML template is src/print/templates/report.ts.
+
+## Final release and restore
+Version 1.7.0 adds a standalone per-user NSIS installer with desktop shortcut, retaining portable delivery. The database remains beside the executable in Data; use a writable installation directory and preserve/back up Data before updates or uninstall. Paytm helper is built as part of dist. Restore compares the unified dining column structure rather than historical column order; all other schema SQL is still checked. Pending payments prevent restore. Cash checkout requires entering the received amount in the cashier screen. Physical devices and a clean offline PC remain acceptance checks outside this build host.

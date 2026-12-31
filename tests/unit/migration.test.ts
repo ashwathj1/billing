@@ -1,3 +1,5 @@
+import {admin as adminForRestore} from './helpers'
+import {restore as restoreV5} from '../../src/main/services/backup'
 ﻿import { it, expect } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -69,4 +71,19 @@ it('restores a v1 backup through the v2 migration and clears old pending print j
     c.db.close()
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+it.each(['stage','acceptance'])('restores a backup from the %s v5 schema',(layout)=>{
+ const root=mkdtempSync(join(tmpdir(),'restore-v5-'))
+ const c=adminForRestore(join(root,'live.sqlite'))
+ const source=join(root,'backup.sqlite'), old=new Database(source)
+ try {
+  old.exec(schema+printJobs+salesEntry+dining)
+  if(layout==='stage') old.exec(service)
+  else old.exec("ALTER TABLE dining_orders ADD COLUMN source TEXT NOT NULL DEFAULT 'staff'; ALTER TABLE dining_orders ADD COLUMN status TEXT NOT NULL DEFAULT 'ACCEPTED'; ALTER TABLE dining_orders ADD COLUMN handled_by INTEGER REFERENCES users(id); ALTER TABLE dining_orders ADD COLUMN handled_at TEXT; PRAGMA user_version=5;")
+  for(const table of ['users','settings']) for(const row of c.db.prepare('SELECT * FROM '+table).all() as Record<string,unknown>[]) old.prepare('INSERT INTO '+table+' VALUES('+Object.keys(row).map(()=>'?').join(',')+')').run(...Object.values(row))
+  old.close()
+  restoreV5(c,source)
+  expect(c.db.pragma('user_version',{simple:true})).toBe(12)
+ } finally {if(old.open)old.close();c.db.close();rmSync(root,{recursive:true,force:true})}
 })

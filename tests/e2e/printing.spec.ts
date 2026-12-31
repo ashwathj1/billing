@@ -201,6 +201,7 @@ test('real PDF destination saves inclusive price and both extracted tax amounts'
     await expect(p.locator('.settle strong')).toContainText('100.00')
     await expect(p.locator('.breakdown')).toContainText('CGST 2.5%')
     await p.screenshot({path:info.outputPath('sales.png')})
+    await p.getByLabel('Amount received',{exact:true}).fill('100')
     await p.getByRole('button',{name:/Save PDF/}).click()
     await expect(p.getByRole('dialog')).toContainText('PDF output saved')
     const [b]=await p.evaluate(()=>window.stall.call('own'))
