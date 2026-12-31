@@ -69,6 +69,7 @@ test('restaurant keyboard sale, code lookup, KOT and bill search', async ({}, in
     }
     await expect(p.locator('.settle strong')).toHaveText('₹8470.00')
     await p.screenshot({ path: info.outputPath('restaurant.png') })
+    await p.getByLabel('Amount received', {exact:true}).fill('8500')
     await p.keyboard.press('F12')
     const number=(await p.evaluate(()=>window.stall.call('own')))[0].bill_no
     await expect(p.getByRole('dialog')).toContainText(number)
@@ -79,6 +80,13 @@ test('restaurant keyboard sale, code lookup, KOT and bill search', async ({}, in
     const bills = await p.evaluate(() => window.stall.call('own'))
     expect(bills).toHaveLength(1)
     expect(bills[0].order).toMatchObject({ kot: '25', steward: 'P', mode: 'Restaurant' })
+    await p.keyboard.press('Escape')
+    await p.getByLabel('Search products').fill('G0004')
+    await p.getByLabel('Search products').press('Enter')
+    await p.getByLabel('Amount received',{exact:true}).fill('20')
+    await p.keyboard.press('F9')
+    await expect(p.getByRole('dialog')).toContainText('0002')
+    expect(await p.evaluate(()=>window.stall.call('own').then(rows=>rows.length))).toBe(2)
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })

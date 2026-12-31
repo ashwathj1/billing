@@ -104,7 +104,8 @@ test('offline setup, staff, checkout, role enforcement and persistence after res
       true,
     )
     await p.screenshot({ path: testInfo.outputPath('billing-small.png') })
-    await p.keyboard.press('F9')
+    await fill('Amount received', '200')
+      await p.keyboard.press('F9')
     await expect(p.getByRole('dialog').getByText(/\d{2}0001.*ACTIVE/)).toBeVisible()
     await expect(p.getByRole('dialog').getByText(/Uma/)).toBeVisible()
     await button('New bill').click()

@@ -96,3 +96,9 @@ it('does not reuse numbers after rolling back to an earlier backup', async () =>
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+it('rejects restore while a terminal payment is unresolved',()=>{
+ const {c}=register()
+ c.db.prepare("INSERT INTO bills(bill_no,bill_date,created_at,biller_id,biller_name_snapshot,inclusive,subtotal_paise,cgst_paise,sgst_paise,round_off_paise,total_paise,payment_mode,amount_received_paise,payment_state) VALUES('test','2027-01-01','2027-01-01',?,'Ani',1,0,0,0,0,0,'UPI',0,'PENDING')").run(c.user!.id)
+ expect(()=>restore(c,'missing.sqlite')).toThrow('Resolve pending')
+})

@@ -198,6 +198,8 @@ export function Register({
   function reset(force = false) {
     if (!force && cart.length && !confirm(t.discard)) return
     set([])
+    link(undefined)
+    requestId.current=crypto.randomUUID()
     pay('Cash')
     amount('')
     search('')
@@ -214,6 +216,7 @@ export function Register({
   const change = cash - (q?.total_paise ?? 0)
   async function generate() {
     if (lock.current || !valid || !q || change < 0 || !cart.length) return
+    if(payment==='Cash' && !received.trim()) { fail('Enter the cash amount received.'); return }
     lock.current = true
     wait(true)
     try {
