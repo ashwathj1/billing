@@ -1,3 +1,4 @@
+import { reportTemplate } from '../../print/templates/report'
 import * as paymentsService from '../services/payments'
 import { suppliers, saveSupplier, supplierInput } from '../services/suppliers'
 import { vegetarian } from '../services/vegetarian'
@@ -8,7 +9,7 @@ import { en as labels } from '../../shared/en'
 import { backup, restore } from '../services/backup'
 import { expire, Session } from '../services/session'
 import { samplePins, seed } from '../../../seed'
-import { filters, report, registerRows, monthlyDaily } from '../services/reports'
+import { filters, report, selectedRows, registerRows, monthlyDaily } from '../services/reports'
 import * as corrections from '../services/corrections'
 import { bill } from '../services/billing'
 import { revision, reasons } from '../../shared/bill'
@@ -92,6 +93,8 @@ export const routes = {
     seed(c.db, u, v)
     c.seeding = false
   }),
+  reportPreview: route('admin',filters,(c,u,v)=>reportTemplate(selectedRows(c.db,v),'Sales register')),
+  exportReport: route('admin',z.object({filters,format:z.enum(['pdf','xlsx'])}),(c,u,v)=>c.saveRegister!(selectedRows(c.db,v.filters),'Selected-report',v.format)),
   report: route('admin', filters, (c, u, v) => report(c.db, v)),
   export: route(
     'admin',

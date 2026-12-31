@@ -61,7 +61,7 @@ test('failed printing survives restart and all six receipt layouts render at the
     await p.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(p.locator('summary').filter({ hasText: 'Bills waiting to print' })).toBeVisible()
     await p.getByRole('button', { name: 'Retry print', exact: true }).click()
-    await expect(p.getByText('Customer, kitchen and audit copies sent to printer.')).toBeVisible()
+    await expect(p.getByText('Configured customer and shop copies sent to printer.')).toBeVisible()
     expect(await p.evaluate(() => window.stall.call('pendingPrints'))).toEqual([])
     expect(await p.evaluate(() => window.stall.call('own').then((b) => b.length))).toBe(1)
     for (const width of [58, 80] as const) {
@@ -103,7 +103,7 @@ test('failed printing survives restart and all six receipt layouts render at the
         sgst_paise: 9285,
       }
       for (const [i, copy] of [
-        ...copies(result.bill, settings),
+        ...copies(result.bill, settings, false, {width,kinds:['customer','kitchen','shop']}),
         copies(parcel, settings)[0],
       ].entries()) {
         const rendered = await app.evaluate(
@@ -207,7 +207,7 @@ test('real PDF destination saves inclusive price and both extracted tax amounts'
     expect(b).toMatchObject({subtotal_paise:9524,cgst_paise:239,sgst_paise:237,total_paise:10000})
     const folder=join(dir,'Receipts')
     const files=readdirSync(folder)
-    expect(files).toHaveLength(4)
+    expect(files).toHaveLength(3)
     for(const file of files) copyFileSync(join(folder,file),info.outputPath(file))
     expect(await p.evaluate(()=>window.stall.call('pendingPrints'))).toEqual([])
   }finally{

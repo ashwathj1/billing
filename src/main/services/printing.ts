@@ -20,19 +20,23 @@ type Pending = {
   snapshot_json: string
   duplicate: number
   next_copy: number
+  plan_json: string | null
 }
 export type PrintContext = { db: DB; printer?: Printer; printing?: boolean }
-export function copies(b: Bill, s: Shop, duplicate = false) {
-  return (
-    s.width === 58 ? [customer58, kitchen58, auditCopy58] : [customer80, kitchen80, auditCopy80]
-  ).map((f) => f(b, s, duplicate))
+type Plan = { width: 58 | 80; kinds: ('customer' | 'kitchen' | 'shop')[] }
+function plan(s: Shop): Plan {
+  return { width: s.width, kinds: [...Array(s.customerCopies ?? 1).fill('customer'), ...Array(s.shopCopies ?? 1).fill('shop')] }
+}
+export function copies(b: Bill, s: Shop, duplicate = false, p = plan(s)) {
+  const templates = p.width === 58 ? {customer:customer58,kitchen:kitchen58,shop:auditCopy58} : {customer:customer80,kitchen:kitchen80,shop:auditCopy80}
+  return p.kinds.map(kind => templates[kind](b, {...s,width:p.width}, duplicate))
 }
 export function enqueue(c: PrintContext, u: User, b: Bill, duplicate = false) {
   c.db
     .prepare(
-      'INSERT OR REPLACE INTO print_jobs(bill_id,owner,snapshot_json,duplicate,next_copy) VALUES(?,?,?,?,0)',
+      'INSERT OR REPLACE INTO print_jobs(bill_id,owner,snapshot_json,duplicate,next_copy,plan_json) VALUES(?,?,?,?,0,?)',
     )
-    .run(b.id, u.id, JSON.stringify(b), +duplicate)
+    .run(b.id, u.id, JSON.stringify(b), +duplicate, JSON.stringify(plan(settings(c.db))))
 }
 export function pending(c: PrintContext, u: User) {
   const rows = c.db
@@ -58,13 +62,14 @@ export async function print(c: PrintContext, u: User, b: Bill, duplicate = false
   c.printing = true
   try {
     const shop = settings(c.db)
-    const pages = copies(JSON.parse(job.snapshot_json), shop, !!job.duplicate)
+    const savedPlan: Plan = job.plan_json ? JSON.parse(job.plan_json) : {width:shop.width,kinds:['customer','kitchen','shop']}
+    const pages = copies(JSON.parse(job.snapshot_json), shop, !!job.duplicate, savedPlan)
     let pdf = ''
     if (!c.printer) throw Error(t.printFail)
     for (; job.next_copy < pages.length; job.next_copy++) {
       const page = pages[job.next_copy]
-      page.fileName = (b.reference || b.bill_no) + '-' + page.title
-      const target = job.next_copy === 1 && shop.kitchenPrinter ? {...shop,printer:shop.kitchenPrinter} : shop
+      page.fileName = (b.reference || b.bill_no) + '-' + page.title + '-' + (job.next_copy+1)
+      const target = {...shop,width:savedPlan.width,printer:savedPlan.kinds[job.next_copy] === 'kitchen' && shop.kitchenPrinter ? shop.kitchenPrinter : shop.printer}
       const folder = await c.printer.send(page, target)
       if(folder) pdf = folder
       c.db.prepare('UPDATE print_jobs SET next_copy=? WHERE bill_id=?').run(job.next_copy + 1, b.id)
