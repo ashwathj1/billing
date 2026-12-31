@@ -1,3 +1,4 @@
+import { Payments } from './Payments'
 import React, { useState } from 'react'
 import { Bill, Cart, RecordRow, reasons } from '../shared/bill'
 import { money } from '../shared/money'
@@ -235,7 +236,7 @@ export function Bills() {
   const [rows, reload] = useLoad(() => call('find', text), [text])
   return (
     <section className="stack">
-      <h1>{t.bills}</h1>
+      <h1>{t.bills}</h1><Payments admin/>
       <PrintQueue />
       <input placeholder={t.find} value={text} onChange={(e) => set(e.target.value)} />
       <Rows rows={rows ?? []} reload={reload} />

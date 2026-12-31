@@ -43,7 +43,8 @@ it('uses transactional annual numbers, authentic identity and immutable prices',
     vi.setSystemTime(Date.now() + 86400000)
     routes.login(c, { id, secret: '4242' })
     expect(routes.own(c, undefined)).toHaveLength(0)
-    expect((await routes.create(c, v)).bill.bill_no).toMatch(/0013$/)
+    const next = (await routes.create(c, v)).bill
+    expect(next.bill_no.slice(2)).toBe(next.bill_date.slice(0,4) === bills[0].bill.bill_date.slice(0,4) ? '0013' : '0001')
   } finally {
     vi.useRealTimers()
   }

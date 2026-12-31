@@ -14,7 +14,7 @@ export function find(db: DB, text: string) {
 }
 export function preview(db: DB, v: z.infer<typeof revision>) {
   const old = bill(db, v.id)
-  if (old.status === 'VOIDED' || old.edited_count !== v.version) throw Error(labels.stale)
+  if (old.payment_state !== 'PAID' || old.status === 'VOIDED' || old.edited_count !== v.version) throw Error(labels.stale)
   const next = quote(db, v.items, old)
   return { old, next, difference: next.total_paise - old.total_paise }
 }
@@ -52,6 +52,7 @@ export function changeStatus(db: DB, u: User, id: number, reason?: string) {
   return db
     .transaction(() => {
       const old = bill(db, id)
+      if(old.payment_state==='PENDING') throw Error('Resolve the terminal payment before voiding this bill.')
       if ((old.status === 'VOIDED') === !!reason) throw Error(labels.statusError)
       db.prepare('UPDATE bills SET status=?,void_reason=?,voided_at=?,voided_by=? WHERE id=?').run(
         reason ? 'VOIDED' : 'ACTIVE',

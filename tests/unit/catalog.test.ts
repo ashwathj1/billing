@@ -3,7 +3,7 @@ import { admin, item, register } from './helpers'
 import { dispatch, routes } from '../../src/main/ipc'
 it('denies all admin handlers directly', () => {
   const { c } = register()
-  expect(Object.keys(routes.output(c,undefined)).sort()).toEqual(['pdf','printer','width'])
+  expect(Object.keys(routes.output(c,undefined)).sort()).toEqual(['pdf','printer','terminal','width'])
   for (const k of Object.keys(routes)) {
     if (
       ![
@@ -12,7 +12,7 @@ it('denies all admin handlers directly', () => {
         'logout',
         'create',
         'own',
-        'inbox', 'acceptOrder', 'rejectOrder', 'tableCart',
+        'inbox', 'pendingPayments', 'paymentStatus', 'retryPayment', 'acceptOrder', 'rejectOrder', 'tableCart',
         'sendTicket',
         'quote',
         'retry',

@@ -249,6 +249,10 @@ export function Products() {
 function readSettings(v: Record<string, string>): Shop {
   return {
     autoStart: !!v.autoStart,
+    terminal: v.terminal === 'paytm' ? 'paytm' : 'simulator',
+    merchantId: v.merchantId || '',
+    comPort: v.comPort || '',
+    simulatorOutcome: (v.simulatorOutcome || 'success') as Shop['simulatorOutcome'],
     wifiSsid: v.wifiSsid || '',
     wifiPassword: v.wifiPassword || '',
     name: v.name,
@@ -293,6 +297,10 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
       >
         <section className="card settings-section">
           <label><input name="autoStart" type="checkbox" defaultChecked={s.autoStart !== false}/>Start at Windows login</label>
+          <label>Payment terminal<select name="terminal" defaultValue={s.terminal ?? 'simulator'}><option value="simulator">Simulator — test payments</option><option value="paytm">Paytm USB terminal</option></select></label>
+          <Field name="merchantId" label="Paytm merchant ID" defaultValue={s.merchantId}/>
+          <Field name="comPort" label="Terminal COM port" defaultValue={s.comPort}/>
+          <label>Simulator result<select name="simulatorOutcome" defaultValue={s.simulatorOutcome ?? 'success'}>{['success','decline','timeout','disconnect'].map(v=><option key={v}>{v}</option>)}</select></label>
           <Field name="wifiSsid" label="Shop Wi-Fi name" defaultValue={s.wifiSsid}/>
           <Field name="wifiPassword" label="Shop Wi-Fi password" type="password" defaultValue={s.wifiPassword}/>
           <h2>

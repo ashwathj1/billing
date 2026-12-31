@@ -1,3 +1,4 @@
+import { Payments } from './Payments'
 import { splitLabel } from '../shared/pricing'
 import React, { useState, useEffect, useRef } from 'react'
 import { Search, Plus, Trash2, History, LogOut, Save } from 'lucide-react'
@@ -75,7 +76,7 @@ export function Details({ b }: { b: Bill }) {
       {b.order && (
         <p>
           {b.reference} / {b.order.mode} / {b.order.location} / Table {b.order.table} /{' '}
-          {b.order.persons} pax / {b.order.steward} {b.order.kot && ' / KOT ' + b.order.kot}
+          {b.order.steward} {b.order.kot && ' / KOT ' + b.order.kot}
         </p>
       )}
       {b.items.map((i) => (
@@ -166,6 +167,7 @@ export function Register({
   const [history, show] = useState(false),
     [receipt, saved] = useState<{ bill: Bill; failure: string; pdf?:string }>(),
     [busy, wait] = useState(false)
+  const requestId=useRef(crypto.randomUUID())
   const lock = useRef(false)
   const q = quoted?.cart === cart ? quoted.q : undefined
   dirty.current = !!cart.length
@@ -214,7 +216,7 @@ export function Register({
     lock.current = true
     wait(true)
     try {
-      saved(await call('create', { items: cart, payment, received: cash, order, tableId:linked?.tableId, orderIds:linked?.orderIds }))
+      saved(await call('create', { items: cart, payment, received: cash, order, tableId:linked?.tableId, orderIds:linked?.orderIds, requestId:requestId.current }))
       drafts.delete(user)
       reset(true)
       refreshRef()
@@ -385,7 +387,7 @@ export function Register({
             {products && !found.length && <p>{products.length ? t.noMatch : t.noProducts}</p>}
           </div>
         </div>
-        <PrintQueue revision={receipt?.bill.id} />
+        {output?.terminal==='simulator' && payment!=='Cash' && <p role="status">Simulator payment ? no funds are collected.</p>}<Payments revision={receipt?.bill.id}/><PrintQueue revision={receipt?.bill.id} />
         <div className="sale-grid" ref={grid}>
           <table>
             <thead>

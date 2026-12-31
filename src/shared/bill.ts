@@ -20,6 +20,7 @@ export type Order = z.infer<typeof orderSchema>
 export const checkout = z
   .object({
     order: orderSchema.optional(),
+    requestId: z.string().uuid().optional(),
     tableId: id.optional(),
     orderIds: z.array(id).min(1).optional(),
     items: cart,
@@ -55,6 +56,9 @@ export type Totals = {
 }
 export type Quote = Totals & { items: Line[]; inclusive: number }
 export type RecordRow = Totals & {
+  payment_state?: string
+  payment_reference?: string
+  manual_override?: number
   id: number
   reference?: string
   bill_no: string

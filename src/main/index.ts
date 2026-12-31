@@ -28,7 +28,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else
   app.whenReady().then(async () => {
     const file = join(app.getPath('userData'), 'register.sqlite')
-    const c: Context = { db: open(file), saveRegister }
+    const c: Context = { db: open(file), saveRegister, terminalPath: app.isPackaged ? join(process.resourcesPath,'terminal-helper','TerminalHelper.exe') : join(app.getAppPath(),'terminal-helper','bin','TerminalHelper.exe') }
     function startupPreference() {
       if (app.isPackaged) app.setLoginItemSettings({openAtLogin:settings(c.db).autoStart !== false,path:process.execPath})
     }

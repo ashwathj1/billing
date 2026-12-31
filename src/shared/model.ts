@@ -3,6 +3,10 @@ import { z } from 'zod'
 export const id = z.number().int().positive().safe()
 export const name = z.string().trim().min(1).max(80)
 export const shop = z.object({
+  terminal: z.enum(['simulator','paytm']).default('simulator'),
+  merchantId: z.string().max(100).default(''),
+  comPort: z.string().max(30).default(''),
+  simulatorOutcome: z.enum(['success','decline','timeout','disconnect']).default('success'),
   autoStart: z.boolean().default(true),
   wifiSsid: z.string().max(100).default(''),
   wifiPassword: z.string().max(100).default(''),

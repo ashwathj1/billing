@@ -1,3 +1,4 @@
+import * as paymentsService from '../services/payments'
 import { suppliers, saveSupplier, supplierInput } from '../services/suppliers'
 import { vegetarian } from '../services/vegetarian'
 import type { Phones } from '../services/phones'
@@ -21,7 +22,7 @@ import { DB, settings } from '../db'
 import { User } from '../../shared/model'
 import { authenticate, credentials, password, setup, setupSchema, start } from '../services/auth'
 
-export type Context = printing.PrintContext &
+export type Context = paymentsService.PaymentContext &
   Session & {
     openReceipts?: () => Promise<void>
     choose?: (folder: boolean) => Promise<string | undefined>
@@ -49,6 +50,10 @@ function route<S extends z.ZodTypeAny, R>(
 }
 const none = z.undefined()
 export const routes = {
+  pendingPayments: route('either',none,(c,u)=>paymentsService.pending(c,u)),
+  paymentStatus: route('either',id,(c,u,id)=>paymentsService.settle(c,u,id)),
+  retryPayment: route('either',id,(c,u,id)=>paymentsService.retryPayment(c,u,id)),
+  overridePayment: route('admin',z.object({id,reference:z.string().trim().min(1).max(100)}),(c,u,v)=>paymentsService.override(c,u,v.id,v.reference)),
   suppliers: route('admin',none,c=>suppliers(c.db)),
   saveSupplier: route('admin',supplierInput,(c,u,v)=>saveSupplier(c.db,u,v)),
   sharingStatus: route('any',none,c=>c.phones?.status()),
@@ -111,7 +116,7 @@ export const routes = {
   openReceipts: route('admin',none,c=>c.openReceipts?.()),
   output: route('either',none,c=>{
     const s = settings(c.db)
-    return {pdf: !s.printer || s.printer === 'Microsoft Print to PDF',width:s.width,printer:s.printer}
+    return {pdf: !s.printer || s.printer === 'Microsoft Print to PDF',width:s.width,printer:s.printer,terminal:s.terminal??'simulator'}
   }),
   printers: route('admin', none, (c) => c.printer?.list() ?? Promise.resolve([])),
   testPrint: route('admin', shop.optional(), (c, u, v) => printing.testPrint(c, v)),
@@ -121,12 +126,19 @@ export const routes = {
   quote: route('biller', cart, (c, u, v) => quote(c.db, v)),
   create: route('biller', checkout, (c, u, v) => {
     if (c.printing) throw Error(labels.busyPrinter)
+    if(c.paying) throw Error('Terminal is busy.')
+    if(v.requestId) {
+      const prior=c.db.prepare('SELECT id FROM bills WHERE request_id=? AND biller_id=?').get(v.requestId,u.id) as {id:number}|undefined
+      if(prior) return paymentsService.settle(c,u,prior.id)
+    }
     const b = c.db.transaction(() => {
       const saved = create(c.db, u, v)
-      printing.enqueue(c, u, saved)
+      if(v.requestId) c.db.prepare('UPDATE bills SET request_id=? WHERE id=?').run(v.requestId,saved.id)
+      paymentsService.prepare(c.db,saved)
+      if(v.payment==='Cash') printing.enqueue(c, u, saved)
       return saved
     })()
-    return printing.print(c, u, b, false, true)
+    return v.payment==='Cash' ? printing.print(c, u, b, false, true) : paymentsService.settle(c,u,b.id,true)
   }),
   nextReference: route('biller', none, (c) => nextReference(c.db)),
   own: route('biller', none, (c, u) => own(c.db, u)),
