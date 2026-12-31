@@ -15,3 +15,5 @@ activation-request.txt
 supplier-app/android/.gradle/
 supplier-app/android/**/build/
 supplier-app/android/local.properties
+
+terminal-helper/bin/

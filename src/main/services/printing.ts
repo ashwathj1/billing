@@ -83,6 +83,7 @@ export async function print(c: PrintContext, u: User, b: Bill, duplicate = false
 export function reprint(c: PrintContext, u: User, id: number) {
   if (c.printing) throw Error(t.busyPrinter)
   const b = bill(c.db, id)
+  if(b.payment_state!=='PAID') throw Error('Payment must be confirmed first.')
   c.db.transaction(() => {
     log(c.db, u, 'REPRINT', 'bill', id, undefined, { bill_no: b.bill_no }, t.duplicate)
     enqueue(c, u, b, true)

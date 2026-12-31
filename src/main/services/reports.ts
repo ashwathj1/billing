@@ -13,10 +13,10 @@ export const filters = z.object({
 })
 type Filter = z.infer<typeof filters>
 function sum(rows: RecordRow[]) {
-  const valid = rows.filter((r) => r.status !== 'VOIDED')
+  const valid = rows.filter((r) => r.status !== 'VOIDED' && (!r.payment_state || r.payment_state==='PAID'))
   return {
     count: rows.length,
-    voided: rows.length - valid.length,
+    voided: rows.filter(r=>r.status==='VOIDED').length,
     edited: rows.filter((r) => r.status === 'EDITED').length,
     sales: valid.reduce((n, r) => n + r.total_paise, 0),
     gst: valid.reduce((n, r) => n + r.cgst_paise + r.sgst_paise, 0),
@@ -74,7 +74,7 @@ export function report(db: DB, f: Filter) {
   )
   const staff = new Map<number, string>()
   for (const r of all) if (!staff.has(r.biller_id)) staff.set(r.biller_id, r.biller_name_snapshot)
-  const valid = rows.filter((x) => x.status !== 'VOIDED')
+  const valid = rows.filter((x) => x.status !== 'VOIDED' && (!x.payment_state || x.payment_state==='PAID'))
   return {
     rows,
     totals: sum(rows),
@@ -125,7 +125,7 @@ export function registerRows(db: DB, month: string) {
 
 export function monthlyDaily(db: DB, month: string) {
   const bills = db.prepare("SELECT * FROM bills WHERE bill_date LIKE ? ORDER BY bill_date,id").all(month + '%') as RecordRow[]
-  const active = bills.filter((b) => b.status !== 'VOIDED')
+  const active = bills.filter((b) => b.status !== 'VOIDED' && (!b.payment_state || b.payment_state==='PAID'))
   const days = [...new Set(bills.map((b) => b.bill_date))].map((date) => {
     const list = active.filter((b) => b.bill_date === date)
     const ids = list.map((b) => b.id)
