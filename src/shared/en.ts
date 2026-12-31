@@ -83,7 +83,7 @@ export const en = {
   pendingPrints: 'Bills waiting to print',
   printHelp:
     'Your bill is saved. Check the printer, then retry. You can also retry later from Bills waiting to print.',
-  allCopiesSent: 'Customer, kitchen and audit copies sent to printer.',
+  allCopiesSent: 'Configured customer and shop copies sent to printer.',
   printing: 'Sending to printer…',
   pdfSaved: 'PDF output saved in ',
   printerHelp:
@@ -223,7 +223,7 @@ export const en = {
   number: 'Bill number',
   time: 'Date and time',
   kitchen: 'KITCHEN',
-  auditCopy: 'AUDIT COPY',
+  auditCopy: 'SHOP COPY',
   customer: 'CUSTOMER COPY',
   duplicate: 'DUPLICATE COPY',
   test: 'Test Print',

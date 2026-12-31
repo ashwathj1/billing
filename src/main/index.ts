@@ -64,7 +64,7 @@ else
       c.printer = {
         list: async () => ['Test thermal printer'],
         send: async (copy) => {
-          if (process.env.STALL_TEST_PRINT_FAILURE === '1' && copy.title === en.kitchen)
+          if (process.env.STALL_TEST_PRINT_FAILURE === '1' && copy.title === en.auditCopy)
             throw Error('Test printer offline')
         },
       }

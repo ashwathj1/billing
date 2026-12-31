@@ -3,6 +3,8 @@ import { z } from 'zod'
 export const id = z.number().int().positive().safe()
 export const name = z.string().trim().min(1).max(80)
 export const shop = z.object({
+  customerCopies: z.number().int().min(1).max(5).default(1),
+  shopCopies: z.number().int().min(0).max(5).default(1),
   terminal: z.enum(['simulator','paytm']).default('simulator'),
   merchantId: z.string().max(100).default(''),
   comPort: z.string().max(30).default(''),

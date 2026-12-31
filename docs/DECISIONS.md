@@ -76,3 +76,6 @@ Bills and attempt IDs are committed before contacting a terminal. Unpaid bills k
 
 ## Menu screen and photos
 The cashier screen now has a left category rail and dish tiles alongside checkout. Tiffin, Breakfast and Lunch are defaults, and the admin can enter category names directly. Legacy category rows stay accessible. Admin uploads PNG, JPEG or WebP images up to 2 MB, stored in SQLite so backups include them. Missing photos show an initial placeholder. The header keeps location, service type, table, cashier and date and removes person count from the screen and receipt.
+
+## Printing and selected reports
+New checkouts print one customer and one shop copy by default; counts are configurable. KOT is separate. Migration 12 preserves the old three-copy plan for pre-existing unfinished jobs. New jobs snapshot paper width and copy sequence. Reports group by day and share selected dates, filters, sorting and optional item details with preview/PDF/Excel. Manual confirmations are marked. The replaceable PDF HTML template is src/print/templates/report.ts.

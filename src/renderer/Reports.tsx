@@ -30,19 +30,18 @@ function Sales({
   )
 }
 function Report({ monthly, overview = false }: { monthly: boolean; overview?: boolean }) {
+  const [range, setRange] = useState(monthly ? 'month' : 'today')
+  const [days,setDays] = useState(7), [from,setFrom] = useState(today()), [to,setTo] = useState(today())
+  const [sort,setSort] = useState<'number'|'amount'|'cashier'>('number'), [details,setDetails] = useState(false), [preview,setPreview] = useState('')
   const [period, set] = useState(today().slice(0, monthly ? 7 : 10))
   const [biller, user] = useState(''),
     [payment, pay] = useState(''),
     [status, change] = useState('')
+  const selected = {period, sort, details, from:range==='custom'?from:range==='today'?today():range==='last'?new Date(new Date(today()+'T00:00:00Z').getTime()-(days-1)*86400000).toISOString().slice(0,10):undefined,to:range==='custom'?to:range==='today'||range==='last'?today():undefined,biller:biller?Number(biller):undefined,payment:(payment as (typeof payments)[number])||undefined,status:(status as (typeof statuses)[number])||undefined}
   const [result, reload] = useLoad(
     () =>
-      call('report', {
-        period,
-        biller: biller ? Number(biller) : undefined,
-        payment: (payment as (typeof payments)[number]) || undefined,
-        status: (status as (typeof statuses)[number]) || undefined,
-      }),
-    [period, biller, payment, status],
+      call('report', selected),
+    [period,biller,payment,status,range,days,from,to,sort,details],
   )
   const totals = result?.totals
   return (
@@ -65,6 +64,7 @@ function Report({ monthly, overview = false }: { monthly: boolean; overview?: bo
           }}
         />
       </div>
+      <div className="fields"><label>Range<select value={range} onChange={e=>setRange(e.target.value)}><option value="today">Today</option><option value="last">Last N days</option><option value="month">Month / selected date</option><option value="custom">Custom range</option></select></label>{range==='last'&&<label>Days<input type="number" min="1" max="3660" value={days} onChange={e=>setDays(Math.max(1,Math.min(3660,Number(e.target.value))))}/></label>}{range==='custom'&&<><label>From<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label></>}<label>Sort<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="number">Number</option><option value="amount">Amount</option><option value="cashier">Cashier</option></select></label><label><input type="checkbox" checked={details} onChange={e=>setDetails(e.target.checked)}/> Item-wise detail</label></div>
       {monthly && (
         <div className="flex gap-3">
           <select aria-label={t.biller} value={biller} onChange={(e) => user(e.target.value)}>
@@ -126,19 +126,19 @@ function Report({ monthly, overview = false }: { monthly: boolean; overview?: bo
               </div>
             ))}
           </details>
-          {monthly && (
+          {true && (
             <>
               <p role={result.gaps.length ? 'alert' : undefined}>
                 {result.gaps.length ? t.gaps + ' · ' + result.gaps.join(', ') : t.complete}
               </p>
               <div className="row">
-                <h2>{t.export}</h2>
+                <h2>Export selected report</h2><button onClick={()=>call("reportPreview",selected).then(setPreview).catch(e=>alert(message(e)))}>Preview</button>
                 <div className="flex gap-2">
                   {(['xlsx', 'pdf'] as const).map((format) => (
                     <button
                       key={format}
                       onClick={() =>
-                        call('export', { month: period, format })
+                        call('exportReport', { filters:selected, format })
                           .then((ok) => ok && alert(t.saved))
                           .catch((e) => alert(message(e)))
                       }
@@ -148,7 +148,9 @@ function Report({ monthly, overview = false }: { monthly: boolean; overview?: bo
                   ))}
                 </div>
               </div>
-              <Rows rows={result.rows} reload={reload} />
+              <p>CGST {money(totals.cgst)} / SGST {money(totals.sgst)} / Manual confirmations: {totals.manual}</p><Sales title="Dine-in / parcel" list={result.service}/>
+              {result.days.map(day=><div key={day.date}><h2>{day.date} - {money(day.totals.sales)}</h2><Rows rows={day.rows} reload={reload}/>{details&&result.items.filter(i=>day.rows.some(b=>b.id===i.bill_id)).map((i,n)=><p key={n}>{result.rows.find(b=>b.id===i.bill_id)?.bill_no}: {i.name} x {i.qty} - {money(i.line_total_paise)}</p>)}</div>)}
+              {preview&&<><button onClick={()=>setPreview('')}>Close preview</button><iframe title="Report preview" sandbox="" srcDoc={preview} style={{width:'100%',height:600,background:'white'}}/></>}
             </>
           )}
         </>

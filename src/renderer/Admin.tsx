@@ -264,6 +264,7 @@ function readSettings(v: Record<string, string>): Shop {
     fssai: v.fssai,
     footer: v.footer,
     width: v.width === '58' ? 58 : 80,
+    customerCopies: Number(v.customerCopies), shopCopies: Number(v.shopCopies),
     printer: v.printer,
     kitchenPrinter: v.kitchenPrinter,
     raw: !!v.raw,
@@ -364,6 +365,7 @@ export function Settings({ onSaved }: { onSaved?: () => void }) {
                 ))}
               </select>
             </label>
+            <label>Customer copies<input name="customerCopies" type="number" min="1" max="5" defaultValue={s.customerCopies ?? 1}/></label><label>Shop copies<input name="shopCopies" type="number" min="0" max="5" defaultValue={s.shopCopies ?? 1}/></label>
             <Choice label={t.paper} name="width" values={['58', '80']} value={String(s.width)} />
           </div>
           <div className="settings-actions">
