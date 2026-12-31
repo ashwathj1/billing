@@ -40,7 +40,7 @@ export function now(ms = Date.now()) {
 export function today() {
   return now().slice(0, 10)
 }
-export const categories = ["Breakfast","Dosa & uthappam","Meals","Rice & biryani","Soups & starters","Indian breads","Main dishes","Fried rice & noodles","Evening tiffin","Desserts","Beverages"] as const
+export const categories = ["Tiffin","Breakfast","Lunch","Dosa & uthappam","Meals","Rice & biryani","Soups & starters","Indian breads","Main dishes","Fried rice & noodles","Evening tiffin","Desserts","Beverages"] as const
 export const units = ['kg', '100g', 'piece', 'plate', 'serving'] as const
 export const product = z.object({
   code: z
@@ -51,7 +51,8 @@ export const product = z.object({
     .optional(),
   id: id.optional(),
   name,
-  category: z.enum(categories),
+  category: z.string().trim().min(1).max(40),
+  photo: z.string().max(2800000).regex(/^(?:data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+)?$/).optional(),
   unit: z.enum(units),
   price_paise: z.number().int().positive().max(100000000),
   gst_percent: z.string().regex(/^(?:\d{1,2}(?:\.\d{1,2})?|100(?:\.00?)?)$/),

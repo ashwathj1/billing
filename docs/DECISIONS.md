@@ -73,3 +73,6 @@ The native barcode dependency requires Android 8 (API 26) or newer. The supplier
 
 ## Terminal payments
 Bills and attempt IDs are committed before contacting a terminal. Unpaid bills keep their issued number and stay outside sales totals. Print jobs are created only after confirmed success. Recovery and retries query the saved attempt ID first. An uncertain result prevents another charge. A confirmed decline or not-found permits a fresh attempt. Simulator is the configurable default with success, decline, timeout-after-approval and disconnected cases. Manual confirmation is admin-only, requires a reference and is logged. Outstanding payments remain visible after restart. The downloaded Paytm DLL and dependencies are from its official Paytm_EDC repository. Actual USB authorization and bank settlement remain hardware checks.
+
+## Menu screen and photos
+The cashier screen now has a left category rail and dish tiles alongside checkout. Tiffin, Breakfast and Lunch are defaults, and the admin can enter category names directly. Legacy category rows stay accessible. Admin uploads PNG, JPEG or WebP images up to 2 MB, stored in SQLite so backups include them. Missing photos show an initial placeholder. The header keeps location, service type, table, cashier and date and removes person count from the screen and receipt.

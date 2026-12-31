@@ -15,12 +15,12 @@ export function menu(db: DB): Menu {
     name: shop.name, inclusive:shop.inclusive, discount:shop.discount ?? '0', serviceCharge:shop.serviceCharge ?? '0',
     dishes: db
       .prepare(
-        `SELECT id,name,category,price_paise,unit,gst_percent,exempt FROM products
+        `SELECT id,name,category,price_paise,unit,gst_percent,exempt,photo FROM products
       WHERE ${available} ORDER BY category,name`,
       )
       .all() as Menu['dishes'],
   }
-  result.dishes.sort((a,b) => categories.indexOf(a.category) - categories.indexOf(b.category))
+  result.dishes.sort((a,b) => a.category.localeCompare(b.category))
   return result
 }
 

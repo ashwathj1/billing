@@ -88,7 +88,7 @@ export function layout(width: 58 | 80, kind: Kind, b: Bill, s: Shop, duplicate: 
     if (kind === 'auditCopy') add(title, 'heading')
     if (order) {
       const waiter = order.steward || (order.mode === 'Parcel' ? 'Parcel' : b.biller_name_snapshot)
-      const left = 'WTR:' + waiter + ' NoP:' + order.persons
+      const left = 'WTR:' + waiter
       const num = 'BillNo:' + ref
       if (left.length + num.length < cols) add(right(left, num))
       else {

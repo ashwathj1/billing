@@ -2,7 +2,7 @@ import { Payments } from './Payments'
 import { splitLabel } from '../shared/pricing'
 import React, { useState, useEffect, useRef } from 'react'
 import { Search, Plus, Trash2, History, LogOut, Save } from 'lucide-react'
-import { today } from '../shared/model'
+import { today, categories } from '../shared/model'
 import type { Order } from '../shared/bill'
 import { decimal, money, paise, scaled } from '../shared/money'
 import { Bill, Cart, payments, Quote } from '../shared/bill'
@@ -11,7 +11,7 @@ import { call, useLoad, Modal, message, Field } from './ui'
 import { PrintQueue } from './PrintQueue'
 export function adjust(cart: Cart, id: number, step: number) {
   const item = cart.find((x) => x.id === id)
-  if (!item) return [...cart, { id, qty: '1' }]
+  if (!item) return step > 0 ? [...cart, { id, qty: '1' }] : cart
   let n = 0
   try {
     n = scaled(item.qty, 3)
@@ -150,6 +150,7 @@ export function Register({
     return () => window.removeEventListener('load-table',load)
   }, [])
   const [order, update] = useState<Order>(() => drafts.get(user)?.order ?? initial)
+  const [identity]=useLoad(()=>call('start'))
   const [output] = useLoad(()=>call('output'))
   const [reference, refreshRef] = useLoad(() => call('nextReference'))
   const input = useRef<HTMLInputElement>(null)
@@ -300,61 +301,7 @@ export function Register({
   const quantity =
     q && units.size === 1 ? q.items.reduce((sum, i) => sum + scaled(i.qty, 3), 0) / 1000 : null
   return (
-    <main className="sales">
-      <fieldset disabled={busy} className="sales-body">
-        <div className="sale-title">
-          <h1>{t.salesEntry}</h1>
-          <span>
-            {t.number} <b>{reference}</b>
-          </span>
-          <time>{today().split('-').reverse().join('.')}</time>
-        </div>
-        <div className="order-fields">
-          <Field
-            label={t.location}
-            maxLength={20}
-            value={order.location}
-            onChange={(e) => update({ ...order, location: e.target.value })}
-          />
-          <label>
-            {t.service}
-            <select
-              value={order.mode}
-              onChange={(e) => update({ ...order, mode: e.target.value as Order['mode'] })}
-            >
-              <option>Restaurant</option>
-              <option>Parcel</option>
-            </select>
-          </label>
-          <Field
-            label={t.table}
-            maxLength={10}
-            value={order.table}
-            onChange={(e) => update({ ...order, table: e.target.value })}
-          />
-          <Field
-            label={t.steward}
-            maxLength={30}
-            placeholder={order.mode === 'Parcel' ? 'Parcel' : t.biller}
-            value={order.steward}
-            onChange={(e) => update({ ...order, steward: e.target.value })}
-          />
-          <Field
-            label={t.persons}
-            type="number"
-            min={1}
-            max={999}
-            value={order.persons || ''}
-            onChange={(e) => update({ ...order, persons: Number(e.target.value) })}
-          />
-          <Field
-            label={t.kot}
-            maxLength={20}
-            value={order.kot}
-            onChange={(e) => update({ ...order, kot: e.target.value })}
-          />
-        </div>
-        <div className="entry-search">
+    <main className="sales"><section className="catalog-pane">        <div className="entry-search">
           <Search size={18} />
           <input
             ref={input}
@@ -378,16 +325,56 @@ export function Register({
           />
           <button className="browse" onClick={()=>{setGroup('');setBrowse(true)}}>Menu ({found.length})</button>
           <div className="quick-items">
-            {found.slice(0,6).map((p) => (
-              <button key={p.id} onClick={() => add(p.id)}>
-                <small>{p.code}</small>
-                {p.name}
-              </button>
-            ))}
             {products && !found.length && <p>{products.length ? t.noMatch : t.noProducts}</p>}
           </div>
         </div>
-        {output?.terminal==='simulator' && payment!=='Cash' && <p role="status">Simulator payment ? no funds are collected.</p>}<Payments revision={receipt?.bill.id}/><PrintQueue revision={receipt?.bill.id} />
+<div className="catalog-browser"><nav className="category-rail" aria-label="Menu categories"><button aria-pressed={!group} onClick={()=>setGroup('')}>All</button>{[...new Set([...categories,...(products??[]).map(p=>p.category)])].map(category=><button key={category} aria-pressed={group===category} onClick={()=>setGroup(category)}>{category}</button>)}</nav><div className="dish-grid">{found.filter(p=>!group||p.category===group).map(p=><article className="dish-tile" key={p.id}><button className="dish-select" disabled={busy||!!linked} onClick={()=>add(p.id)} aria-label={'Add '+p.name}>{p.photo?<img src={p.photo} alt="" loading="lazy"/>:<span className="dish-placeholder" aria-hidden="true">{p.name.slice(0,1)}</span>}<strong>{p.name}</strong><small>{p.code} &#183; {money(p.price_paise)}</small></button><div className="tile-quantity"><button disabled={busy||!!linked} aria-label={'Decrease '+p.name} onClick={()=>set(adjust(cart,p.id,-1))}>&#8722;</button><span>{cart.find(i=>i.id===p.id)?.qty??'0'}</span><button disabled={busy||!!linked} aria-label={'Increase '+p.name} onClick={()=>set(adjust(cart,p.id,1))}>+</button></div></article>)}</div></div></section>
+      <fieldset disabled={busy} className="sales-body">
+        <div className="sale-title">
+          <h1>{t.salesEntry}</h1>
+          <span>
+            {t.number} <b>{reference}</b>
+          </span>
+          <span>{identity?.user?.name}</span><time>{today().split('-').reverse().join('.')}</time>
+        </div>
+        <div className="order-fields">
+          <Field
+            label={t.location}
+            maxLength={20}
+            value={order.location}
+            onChange={(e) => update({ ...order, location: e.target.value })}
+          />
+          <label>
+            {t.service}
+            <select
+              value={order.mode}
+              onChange={(e) => update({ ...order, mode: e.target.value as Order['mode'] })}
+            >
+              <option value="Restaurant">Dine-in</option>
+              <option>Parcel</option>
+            </select>
+          </label>
+          <Field
+            label={t.table}
+            maxLength={10}
+            value={order.table}
+            onChange={(e) => update({ ...order, table: e.target.value })}
+          />
+          <Field
+            label={t.steward}
+            maxLength={30}
+            placeholder={order.mode === 'Parcel' ? 'Parcel' : t.biller}
+            value={order.steward}
+            onChange={(e) => update({ ...order, steward: e.target.value })}
+          />
+          <Field
+            label={t.kot}
+            maxLength={20}
+            value={order.kot}
+            onChange={(e) => update({ ...order, kot: e.target.value })}
+          />
+        </div>
+        {output?.terminal==='simulator' && payment!=='Cash' && <p role="status">Simulator payment. No funds are collected.</p>}<Payments revision={receipt?.bill.id}/><PrintQueue revision={receipt?.bill.id} />
         <div className="sale-grid" ref={grid}>
           <table>
             <thead>
@@ -543,7 +530,7 @@ export function Register({
           }}
         >
           <p className={'notice ' + (receipt.failure ? 'warning' : 'success')} role="status">
-            {receipt.failure ? t.printHelp : receipt.pdf ? t.pdfSaved + receipt.pdf : t.allCopiesSent}
+            {receipt.failure ? (receipt.bill.payment_state==='PAID'?t.printHelp:'Bill saved. Payment awaits confirmation.') : receipt.pdf ? t.pdfSaved + receipt.pdf : t.allCopiesSent}
           </p>
           <Details b={receipt.bill} />
           {receipt.failure && (
@@ -556,7 +543,7 @@ export function Register({
                   lock.current = true
                   wait(true)
                   try {
-                    saved(await call('retry', receipt.bill.id))
+                    saved(receipt.bill.payment_state==='PAID'?await call('retry', receipt.bill.id):await call('paymentStatus',receipt.bill.id))
                   } catch (e) {
                     saved({ ...receipt, failure: message(e) })
                   } finally {
@@ -565,7 +552,7 @@ export function Register({
                   }
                 }}
               >
-                {t.retry}
+                {receipt.bill.payment_state==='PAID'?t.retry:'Check payment status'}
               </button>
             </>
           )}

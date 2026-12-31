@@ -6,18 +6,17 @@ import { menu, submit, advance, board } from '../../src/main/services/dining'
 import { settings } from '../../src/main/db'
 import { ticketCopy } from '../../src/print/templates/ticket'
 
-it('starts empty, rejects excluded categories and never publishes legacy or inactive rows', () => {
+it('starts empty and supports admin-defined categories with availability checks', () => {
   const c = admin()
   expect(menu(c.db).dishes).toEqual([])
-  for (const category of ['Sweets', 'Snacks', 'Chat', 'Chaat', 'Other'])
-    expect(() => dispatch(c, 'saveProduct', { ...item, category })).toThrow()
+  expect(()=>dispatch(c,'saveProduct',{...item,category:''})).toThrow()
   const id = routes.saveProduct(c, item)
   expect(menu(c.db).dishes).toEqual([])
   routes.saveProduct(c, { ...item, id, active: 0, available: 1 })
   expect(menu(c.db).dishes).toEqual([])
   c.db.exec("UPDATE products SET active=1,category='Snacks'")
-  expect(menu(c.db).dishes).toEqual([])
-  expect(routes.products(c, undefined)).toEqual([])
+  expect(menu(c.db).dishes[0].category).toBe('Snacks')
+  expect(routes.products(c, undefined)).toHaveLength(1)
   c.db.close()
 })
 

@@ -252,7 +252,7 @@ function Phone() {
               {visible
                 .filter((d) => d.category === category)
                 .map((d) => (
-                  <article key={d.id}>
+                  <article key={d.id}>{d.photo && <img src={d.photo} alt="" loading="lazy" style={{width:70,height:70,objectFit:'cover'}}/>}
                     <div>
                       <b>{d.name}</b>
                       <small>

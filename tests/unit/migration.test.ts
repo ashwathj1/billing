@@ -21,7 +21,7 @@ it.each(['stage', 'acceptance'])('upgrades the %s version-5 layout without losin
     if (layout === 'stage') db.exec("UPDATE dining_orders SET stage='Ready',customer='Guest'")
     else db.exec("UPDATE dining_orders SET status='READY',source='customer'")
     migrate(db)
-    expect(db.pragma('user_version', { simple: true })).toBe(10)
+    expect(db.pragma('user_version', { simple: true })).toBe(11)
     expect(db.prepare('SELECT request_id,stage,status,source FROM dining_orders').get()).toEqual({request_id:'retained',stage:'Ready',status:'READY',source:'customer'})
     migrate(db)
     expect(db.prepare('SELECT COUNT(*) n FROM dining_orders').get()).toEqual({n:1})
@@ -36,7 +36,7 @@ it('upgrades an existing v1 register without losing its counters', () => {
   old.close()
   const db = open(file)
   try {
-    expect(db.pragma('user_version', { simple: true })).toBe(10)
+    expect(db.pragma('user_version', { simple: true })).toBe(11)
     expect(db.prepare('SELECT last_seq FROM counters').get()).toEqual({
       last_seq: 15,
     })
@@ -58,11 +58,11 @@ it('restores a v1 backup through the v2 migration and clears old pending print j
     c.db.prepare('VACUUM INTO ?').run(legacy)
     const old = new Database(legacy)
     old.exec(
-      'DROP TABLE terminal_simulator; DROP TABLE payment_attempts; DROP INDEX bill_request; ALTER TABLE bills DROP COLUMN payment_state; ALTER TABLE bills DROP COLUMN payment_reference; ALTER TABLE bills DROP COLUMN manual_override; ALTER TABLE bills DROP COLUMN request_id; DROP TABLE suppliers; DROP TABLE kitchen_tickets; DROP TABLE dining_lines; DROP TABLE dining_orders; DROP TABLE dining_tables; ALTER TABLE products DROP COLUMN available; ALTER TABLE products DROP COLUMN exempt; ALTER TABLE bills DROP COLUMN adjustments; DROP INDEX product_code; DROP INDEX sales_reference; ALTER TABLE products DROP COLUMN code; ALTER TABLE bills DROP COLUMN order_json; ALTER TABLE bills DROP COLUMN reference; DROP TABLE print_jobs; PRAGMA user_version=1;',
+      'ALTER TABLE products DROP COLUMN photo; DROP TABLE terminal_simulator; DROP TABLE payment_attempts; DROP INDEX bill_request; ALTER TABLE bills DROP COLUMN payment_state; ALTER TABLE bills DROP COLUMN payment_reference; ALTER TABLE bills DROP COLUMN manual_override; ALTER TABLE bills DROP COLUMN request_id; DROP TABLE suppliers; DROP TABLE kitchen_tickets; DROP TABLE dining_lines; DROP TABLE dining_orders; DROP TABLE dining_tables; ALTER TABLE products DROP COLUMN available; ALTER TABLE products DROP COLUMN exempt; ALTER TABLE bills DROP COLUMN adjustments; DROP INDEX product_code; DROP INDEX sales_reference; ALTER TABLE products DROP COLUMN code; ALTER TABLE bills DROP COLUMN order_json; ALTER TABLE bills DROP COLUMN reference; DROP TABLE print_jobs; PRAGMA user_version=1;',
     )
     old.close()
     restore(c, legacy)
-    expect(c.db.pragma('user_version', { simple: true })).toBe(10)
+    expect(c.db.pragma('user_version', { simple: true })).toBe(11)
     expect(routes.start(c, undefined).setup).toBe(false)
     expect(c.db.prepare('SELECT * FROM print_jobs').all()).toEqual([])
   } finally {

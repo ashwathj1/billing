@@ -131,12 +131,12 @@ export function Products() {
           <h1>{t.products}</h1>
           <p className="page-hint">{t.productHint}</p>
           <button onClick={async () => {
-            if (!confirm('Add missing vegetarian dishes to the live menu with sample prices and 10% combined GST? Existing dishes stay unchanged.')) return
+            if (!confirm('Add missing vegetarian dishes to the live menu with sample inclusive prices and 5% combined GST? Existing dishes stay unchanged.')) return
             try { notify((await call('vegetarian')) + ' dishes added.'); reload() }
             catch (e) { notify(message(e)) }
           }}>Add vegetarian menu</button>
           {notice && <p role="status">{notice}</p>}
-          {list?.some(p=>p.hsn==='REVIEW') && <p className="notice">Sample menu - Review prices, GST and HSN before billing. The GST field is the combined rate. Enter 10 for 5% CGST and 5% SGST.</p>}
+          {list?.some(p=>p.hsn==='REVIEW') && <p className="notice">Sample menu - Review prices, GST and HSN before billing. The GST field is the combined rate. Enter 5 for 2.5% CGST and 2.5% SGST.</p>}
         </div>
         <button className="primary" onClick={() => set({})}>
           <Plus />
@@ -189,6 +189,7 @@ export function Products() {
                 price_paise: paise(v.price),
                 hsn: v.hsn,
                 kitchen_note: v.note,
+                photo: edit.photo ?? '',
                 exempt: v.exempt ? 1 : 0,
                 available: v.available ? 1 : 0,
                 quick_tap: v.quick ? 1 : 0,
@@ -199,14 +200,15 @@ export function Products() {
             }}
           >
             <Field label={t.user} name="name" required defaultValue={edit.name} />
+            <label>Dish photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{
+              const file=e.target.files?.[0];if(!file)return
+              if(file.size>2000000){notify('Choose an image smaller than 2 MB.');return}
+              const reader=new FileReader();reader.onload=()=>set({...edit,photo:String(reader.result)});reader.readAsDataURL(file)
+            }}/></label>
+            {edit.photo && <><img src={edit.photo} alt="Dish preview" style={{width:120,height:90,objectFit:'cover'}}/><button type="button" onClick={()=>set({...edit,photo:''})}>Remove photo</button></>}
             <div className="fields">
               <Field name="code" label={t.code} defaultValue={edit.code} maxLength={16} />
-              <Choice
-                name="category"
-                label={t.category}
-                values={categories}
-                value={edit.category}
-              />
+              <label>Category<input name="category" list="menu-categories" required defaultValue={edit.category || 'Tiffin'}/><datalist id="menu-categories">{[...new Set([...categories,...(list??[]).map(p=>p.category)])].map(c=><option key={c} value={c}/>)}</datalist></label>
               <Choice name="unit" label={t.unit} values={units} value={edit.unit} />
               <Field
                 label={t.rate}
