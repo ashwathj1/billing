@@ -1,3 +1,4 @@
+import { DishPhoto, PhotoCredits } from '../shared/DishPhoto'
 import { Payments } from './Payments'
 import { splitLabel } from '../shared/pricing'
 import React, { useState, useEffect, useRef } from 'react'
@@ -421,6 +422,7 @@ export function Register({
             )}
           </div>
         </div>
+        <PhotoCredits />
         <div className="catalog-browser">
           <nav className="category-rail" aria-label="Menu categories">
             <button aria-pressed={!group} onClick={() => setGroup('')}>
@@ -452,9 +454,7 @@ export function Register({
                     onClick={() => add(p.id)}
                     aria-label={'Add ' + p.name}
                   >
-                    {p.photo ? (
-                      <img src={p.photo} alt={p.name} loading="lazy" />
-                    ) : null}
+                    <DishPhoto dish={p} />
                     <strong>{p.name}</strong>
                     <small>
                       {p.code} &#183; {money(p.price_paise)}

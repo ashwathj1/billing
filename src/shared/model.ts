@@ -54,7 +54,7 @@ export const product = z.object({
   id: id.optional(),
   name,
   category: z.string().trim().min(1).max(40),
-  photo: z.string().max(2800000).regex(/^(?:data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+)?$/).optional(),
+  photo: z.string().max(2800000).regex(/^(?:none|data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+)?$/).optional(),
   unit: z.enum(units),
   price_paise: z.number().int().positive().max(100000000),
   gst_percent: z.string().regex(/^(?:\d{1,2}(?:\.\d{1,2})?|100(?:\.00?)?)$/),
