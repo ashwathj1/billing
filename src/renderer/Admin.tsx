@@ -200,7 +200,7 @@ export function Products() {
             }}
           >
             <Field label={t.user} name="name" required defaultValue={edit.name} />
-            <label>Dish photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{
+            <label>Dish photo (use an authorised photo of this dish)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{
               const file=e.target.files?.[0];if(!file)return
               if(file.size>2000000){notify('Choose an image smaller than 2 MB.');return}
               const reader=new FileReader();reader.onload=()=>set({...edit,photo:String(reader.result)});reader.readAsDataURL(file)

@@ -47,6 +47,7 @@ function Login({ state, refresh }: { state: State; refresh: () => void }) {
   return (
     <main className="welcome">
       <section className="card login">
+        {!setup && <button onClick={()=>window.close()}>Close</button>}
         <Logo name={state.shop || t.restaurantName} />
         <hr />
         {key ? (

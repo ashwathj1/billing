@@ -106,3 +106,15 @@ it('validates customer requests, preserves a retry and separates kitchen and wai
   expect(c.db.prepare('SELECT * FROM bills').all()).toEqual([])
   c.db.close()
 })
+
+it('delivers each supplier add-on as its own accepted kitchen order once',()=>{
+ const c=admin()
+ routes.saveTable(c,{label:'1',active:true})
+ const id=routes.saveProduct(c,{...item,available:1})
+ for(const qty of [2,1]){
+   const request={requestId:randomUUID(),tableId:1,waiter:'Server',lines:[{id,qty}]}
+   expect(submit(c.db,request)).toBe(submit(c.db,request))
+ }
+ expect(board(c.db).map(o=>[o.status,o.lines.length,o.lines[0].qty])).toEqual([['ACCEPTED',1,2],['ACCEPTED',1,1]])
+ c.db.close()
+})
