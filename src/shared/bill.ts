@@ -20,6 +20,7 @@ export type Order = z.infer<typeof orderSchema>
 export const checkout = z
   .object({
     order: orderSchema.optional(),
+    hold: z.boolean().optional(),
     requestId: z.string().uuid().optional(),
     tableId: id.optional(),
     orderIds: z.array(id).min(1).optional(),

@@ -15,6 +15,7 @@ test('restaurant keyboard sale, code lookup, KOT and bill search', async ({}, in
         password: 'LocalTestPass',
       })
       await call('login', { secret: 'LocalTestPass' })
+      await call('saveSettings',{...await call('settings'),simulatorOutcome:'decline'})
       const id = await call('saveStaff', { name: 'Counter', pin: '0424', active: true })
       await call('logout')
       await call('login', { id, secret: '0424' })
@@ -53,7 +54,6 @@ test('restaurant keyboard sale, code lookup, KOT and bill search', async ({}, in
     await expect(p.locator('.sale-grid tbody tr')).toHaveCount(0)
 
     await p.getByLabel('Steward').fill('P')
-    await p.getByLabel('KOT No').fill('25')
     for (const [code, qty] of [
       ['g0004', '140'],
       ['G0005', '70'],
@@ -79,7 +79,7 @@ test('restaurant keyboard sale, code lookup, KOT and bill search', async ({}, in
     await expect(p.locator('summary')).toContainText('8470.00')
     const bills = await p.evaluate(() => window.stall.call('own'))
     expect(bills).toHaveLength(1)
-    expect(bills[0].order).toMatchObject({ kot: '25', steward: 'P', mode: 'Restaurant' })
+    expect(bills[0].order).toMatchObject({ steward: 'P', mode: 'Restaurant' })
     await p.keyboard.press('Escape')
     await p.getByLabel('Search products').fill('G0004')
     await p.getByLabel('Search products').press('Enter')
@@ -87,6 +87,24 @@ test('restaurant keyboard sale, code lookup, KOT and bill search', async ({}, in
     await p.keyboard.press('F9')
     await expect(p.getByRole('dialog')).toContainText('0002')
     expect(await p.evaluate(()=>window.stall.call('own').then(rows=>rows.length))).toBe(2)
+    await p.getByRole('dialog').getByRole('button',{name:'New bill'}).click()
+    await p.getByRole('button',{name:'Add Fixture 7',exact:true}).click()
+    await p.getByRole('button',{name:'UPI',exact:true}).click()
+    await p.getByRole('button',{name:'Print bill'}).click()
+    await p.getByRole('dialog').getByRole('button',{name:'Hold Bill'}).click()
+    await p.getByRole('button',{name:'Add Fixture 8',exact:true}).click()
+    await p.getByLabel('Amount received',{exact:true}).fill('20')
+    await p.getByRole('button',{name:'Print bill'}).click()
+    await p.getByRole('dialog').getByRole('button',{name:'New bill'}).click()
+    await p.reload()
+    await p.getByRole('button',{name:/0003.*Failed/}).click()
+    await p.getByLabel('Payment method',{exact:true}).selectOption('Cash')
+    await p.getByLabel('Cash received').fill('20')
+    await p.getByRole('button',{name:'Confirm cash received'}).click()
+    await expect(p.getByText('Payment confirmed.',{exact:true})).toBeVisible()
+    const final=await p.evaluate(()=>window.stall.call('own'))
+    expect(final).toHaveLength(4)
+    expect(final.every(b=>b.payment_state==='PAID')).toBe(true)
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })

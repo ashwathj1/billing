@@ -14,12 +14,12 @@ it('renders distinct main views without exposing admin controls to the biller', 
         }),
       )
     const biller = render('biller')
-    expect(biller).toContain('Generate Bill')
+    expect(biller).toContain('Print bill')
     expect(biller).toContain('Switch Biller')
     expect(biller).not.toContain('Shop settings')
     const admin = render('admin')
     expect(admin).toContain('Monthly audit')
-    expect(admin).not.toContain('Generate Bill')
+    expect(admin).not.toContain('Print bill')
   } finally {
     vi.unstubAllGlobals()
   }

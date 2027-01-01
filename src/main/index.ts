@@ -40,6 +40,7 @@ else
       minWidth: 1024,
       minHeight: 730,
       autoHideMenuBar: true,
+      titleBarStyle: 'hidden',
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,

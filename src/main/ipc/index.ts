@@ -51,6 +51,8 @@ function route<S extends z.ZodTypeAny, R>(
 }
 const none = z.undefined()
 export const routes = {
+  holdBill: route('biller',z.string().uuid(),(c,u,key)=>paymentsService.hold(c,u,key)),
+  resumePayment: route('either',z.object({id,mode:z.enum(['Cash','UPI','Card']),received:z.number().int().nonnegative().safe().optional()}),(c,u,v)=>paymentsService.retryPayment(c,u,v.id,v.mode,v.received)),
   pendingPayments: route('either',none,(c,u)=>paymentsService.pending(c,u)),
   paymentStatus: route('either',id,(c,u,id)=>paymentsService.settle(c,u,id)),
   retryPayment: route('either',id,(c,u,id)=>paymentsService.retryPayment(c,u,id)),
@@ -129,7 +131,7 @@ export const routes = {
   quote: route('biller', cart, (c, u, v) => quote(c.db, v)),
   create: route('biller', checkout, (c, u, v) => {
     if (c.printing) throw Error(labels.busyPrinter)
-    if(c.paying) throw Error('Terminal is busy.')
+    if(c.paying && v.payment!=='Cash' && !v.hold) throw Error('Terminal is busy.')
     if(v.requestId) {
       const prior=c.db.prepare('SELECT id FROM bills WHERE request_id=? AND biller_id=?').get(v.requestId,u.id) as {id:number}|undefined
       if(prior) return paymentsService.settle(c,u,prior.id)
@@ -137,10 +139,16 @@ export const routes = {
     const b = c.db.transaction(() => {
       const saved = create(c.db, u, v)
       if(v.requestId) c.db.prepare('UPDATE bills SET request_id=? WHERE id=?').run(v.requestId,saved.id)
+      if(v.hold){
+        c.db.prepare("UPDATE bills SET payment_state='PENDING' WHERE id=?").run(saved.id)
+        if(!v.requestId) throw Error('Missing bill request ID')
+        return paymentsService.hold(c,u,v.requestId)
+      }
       paymentsService.prepare(c.db,saved)
       if(v.payment==='Cash') printing.enqueue(c, u, saved)
       return saved
     })()
+    if(v.hold) return {bill:b,failure:'Held before payment.'}
     return v.payment==='Cash' ? printing.print(c, u, b, false, true) : paymentsService.settle(c,u,b.id,true)
   }),
   nextReference: route('biller', none, (c) => nextReference(c.db)),

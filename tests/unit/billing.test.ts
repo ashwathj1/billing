@@ -64,6 +64,7 @@ it('extracts five percent from fifty rupees and grows the annual sequence', asyn
   vi.useFakeTimers()
   const {c, productId} = register()
   try {
+    routes.logout(c,undefined)
     vi.setSystemTime(new Date('2027-01-01T10:00:00+05:30'))
     routes.login(c, {id:2,secret:'4242'})
     const input = {items:[{id:productId,qty:'1'}],payment:'Cash' as const}

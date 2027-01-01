@@ -137,8 +137,16 @@ test('live menu, waiter submission and cashier ticket on a disposable register',
     ).toBe(400)
     await staff.getByRole('button', { name: 'Add Mini Tiffin Special' }).click()
     await staff.getByRole('button', { name: /Review order/ }).click()
-    await staff.getByRole('button', { name: 'Send to cashier' }).click()
-    await expect(staff.getByRole('status')).toContainText('Sent to cashier')
+    // Lose the acknowledgement after the PC committed. Reload and resend the same ID.
+    await staff.route('**/waiter/orders',async route=>{
+      await route.fetch()
+      await route.abort('failed')
+    },{times:1})
+    await staff.getByRole('button', { name: 'Send to kitchen' }).click()
+    await expect(staff.getByRole('button',{name:/Retry/i})).toBeVisible()
+    await staff.reload()
+    await staff.getByRole('button',{name:/Retry/i}).click()
+    await expect(staff.getByRole('status')).toContainText('Sent to kitchen')
     await expect(p.getByRole('dialog')).toContainText('Server')
     await expect(p.getByRole('dialog')).toContainText('Table No A2')
     await expect(selector).toHaveValue('')
@@ -193,6 +201,18 @@ test('live menu, waiter submission and cashier ticket on a disposable register',
     await staff.locator('summary').click()
     await staff.screenshot({path:info.outputPath('waiter.png')})
     await cook.screenshot({path:info.outputPath('kitchen.png')})
+    const before = (await p.evaluate(()=>window.stall.call('inbox'))).length
+    await staff.getByRole('button',{name:'Add Masala Dosa',exact:true}).click()
+    await staff.getByRole('button',{name:/Review order/}).click()
+    await staff.getByRole('button',{name:'Send to kitchen'}).click()
+    await expect.poll(()=>p.evaluate(()=>window.stall.call('inbox').then(rows=>rows.length))).toBe(before+1)
+    const added=(await p.evaluate(()=>window.stall.call('inbox'))).find(o=>o.lines.length===1 && o.lines[0].name==='Masala Dosa')
+    expect(added?.status).toBe('ACCEPTED')
+    expect(added?.lines[0].qty).toBe(1)
+    await expect(cook.getByText(new RegExp('#'+added!.id+' .*A2'))).toBeVisible()
+    await staff.reload()
+    expect((await p.evaluate(()=>window.stall.call('inbox'))).length).toBe(before+1)
+
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })

@@ -85,7 +85,7 @@ export function Modal({
     >
       <div className="row mb-5">
         <h2>{title}</h2>
-        <button aria-label={t.close} onClick={close}>
+        <button aria-label="Dismiss dialog" onClick={close}>
           ×
         </button>
       </div>

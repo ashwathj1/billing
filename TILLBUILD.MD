@@ -90,3 +90,7 @@ Final verification: build passed, 43 unit tests passed, five Electron end-to-end
 - Clean Windows PC: no Node.js, internet disconnected, install and desktop shortcut, first setup, reboot auto-start, LAN service restoration, billing with phones off, backup/restore and power-loss recovery.
 
 See docs/USER_GUIDE.md for daily operation, docs/SETUP.md for deployment, docs/DECISIONS.md for recorded choices, and docs/FINAL_REPORT.md for final run results.
+
+## January counter update
+
+Hold Bill, persistent Held Bills, status-checked payment changes, compact four-column menus, signed-out-only Close and supplier acknowledgement recovery are implemented. See docs/COUNTER_UPDATE_REPORT.md for changed files, verification and limitations, and docs/DISH_PHOTOS.md for all 163 dishes awaiting authorised photos.

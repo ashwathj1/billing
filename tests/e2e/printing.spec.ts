@@ -202,7 +202,7 @@ test('real PDF destination saves inclusive price and both extracted tax amounts'
     await expect(p.locator('.breakdown')).toContainText('CGST 2.5%')
     await p.screenshot({path:info.outputPath('sales.png')})
     await p.getByLabel('Amount received',{exact:true}).fill('100')
-    await p.getByRole('button',{name:/Save PDF/}).click()
+    await p.getByRole('button',{name:/Print bill/i}).click()
     await expect(p.getByRole('dialog')).toContainText('PDF output saved')
     const [b]=await p.evaluate(()=>window.stall.call('own'))
     expect(b).toMatchObject({subtotal_paise:9524,cgst_paise:239,sgst_paise:237,total_paise:10000})

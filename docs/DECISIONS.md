@@ -82,3 +82,9 @@ New checkouts print one customer and one shop copy by default; counts are config
 
 ## Final release and restore
 Version 1.7.0 adds a standalone per-user NSIS installer with desktop shortcut, retaining portable delivery. The database remains beside the executable in Data; use a writable installation directory and preserve/back up Data before updates or uninstall. Paytm helper is built as part of dist. Restore compares the unified dining column structure rather than historical column order; all other schema SQL is still checked. Pending payments prevent restore. Cash checkout requires entering the received amount in the cashier screen. Physical devices and a clean offline PC remain acceptance checks outside this build host.
+
+## Held bills and kitchen orders
+
+Cashiers can hold a draft before payment or release the checkout while a terminal attempt is outstanding. SQLite retains the original bill number, line snapshots and table claims. The hold timestamp is recorded in the activity log. Unpaid bills stay out of sales report lists and totals. Reopening a held bill can query the saved terminal attempt. Collection with another method requires a definitive decline, an attempt the provider reports as absent, or a bill for which no charge was sent. An unknown result leaves the bill pending. Cash settlement requires sufficient cash received. Manual reference overrides remain admin-only.
+
+Suppliers submit accepted tickets directly to the kitchen board. An additional submission contains only the newly selected lines. The phone retains an unacknowledged supplier submission by supplier ID so a retry after a refresh uses the same request ID. See DISH_PHOTOS.md for the names awaiting authorised photos.
