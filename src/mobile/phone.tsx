@@ -1,3 +1,4 @@
+import { DishPhoto, PhotoCredits } from '../shared/DishPhoto'
 import { splitLabel } from '../shared/pricing'
 import type { Quote } from '../shared/bill'
 import { Board } from './Board'
@@ -329,6 +330,7 @@ function Phone() {
                 ' / CGST' + splitLabel(dishes) + ' + SGST' + splitLabel(dishes)}
             </small>
           )}
+          {!review && !!dishes.length && <PhotoCredits />}
           {!review && !!dishes.length && (
             <div className="search">
               <Search size={19} />
@@ -377,14 +379,7 @@ function Phone() {
                 .filter((d) => d.category === category)
                 .map((d) => (
                   <article key={d.id}>
-                    {d.photo && (
-                      <img
-                        src={d.photo}
-                        alt=""
-                        loading="lazy"
-                        style={{ width: 70, height: 70, objectFit: 'cover' }}
-                      />
-                    )}
+                    <DishPhoto dish={d} base="/menu/" style={{ width: 70, height: 70, objectFit: 'cover', borderRadius: 10 }} />
                     <div>
                       <b>{d.name}</b>
                       <small>
