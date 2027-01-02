@@ -1,3 +1,4 @@
+import { DishPhoto } from '../shared/DishPhoto'
 import React, { useState } from 'react'
 import { Plus, Printer, RefreshCw, Store, SlidersHorizontal, HardDrive } from 'lucide-react'
 import { categories, units, Product, Staff, Shop } from '../shared/model'
@@ -200,12 +201,13 @@ export function Products() {
             }}
           >
             <Field label={t.user} name="name" required defaultValue={edit.name} />
-            <label>Dish photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{
+            <label>Dish photo (use an authorised photo of this dish)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{
               const file=e.target.files?.[0];if(!file)return
               if(file.size>2000000){notify('Choose an image smaller than 2 MB.');return}
               const reader=new FileReader();reader.onload=()=>set({...edit,photo:String(reader.result)});reader.readAsDataURL(file)
             }}/></label>
-            {edit.photo && <><img src={edit.photo} alt="Dish preview" style={{width:120,height:90,objectFit:'cover'}}/><button type="button" onClick={()=>set({...edit,photo:''})}>Remove photo</button></>}
+            <DishPhoto dish={{name:edit.name ?? '',photo:edit.photo}} style={{width:120,height:90,objectFit:'cover'}} />
+            <div className="row"><button type="button" onClick={()=>set({...edit,photo:'none'})}>Remove photo</button><button type="button" onClick={()=>set({...edit,photo:''})}>Use menu photo</button></div>
             <div className="fields">
               <Field name="code" label={t.code} defaultValue={edit.code} maxLength={16} />
               <label>Category<input name="category" list="menu-categories" required defaultValue={edit.category || 'Tiffin'}/><datalist id="menu-categories">{[...new Set([...categories,...(list??[]).map(p=>p.category)])].map(c=><option key={c} value={c}/>)}</datalist></label>

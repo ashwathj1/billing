@@ -1,0 +1,167 @@
+# Menu photo review
+
+No verified client or licensed food photos were supplied for these 163 built-in dishes. Each remains image-free until an administrator uploads a matching photo.
+
+- Idli (2)
+- Sambar Idli
+- Mini Idli (14)
+- Ghee Podi Idli
+- Rava Idli
+- Kanchipuram Idli
+- Medu Vadai
+- Sambar Vadai
+- Curd Vadai
+- Ven Pongal
+- Rava Khichdi
+- Upma
+- Poori Masala (2)
+- Appam with Coconut Milk
+- Idiyappam with Kurma
+- Kuzhi Paniyaram
+- Puttu with Kadala Curry
+- Plain Dosa
+- Masala Dosa
+- Ghee Roast
+- Ghee Masala Dosa
+- Podi Dosa
+- Onion Dosa
+- Mysore Masala Dosa
+- Rava Dosa
+- Onion Rava Dosa
+- Rava Masala Dosa
+- Paper Roast
+- Set Dosa
+- Paneer Dosa
+- Adai Avial
+- Kal Dosa
+- Pesarattu
+- Plain Uthappam
+- Onion Uthappam
+- Tomato Uthappam
+- Mixed Veg Uthappam
+- South Indian Meals
+- Special Meals
+- Mini Meals
+- North Indian Thali
+- Chapati Kurma (2)
+- Parotta Kurma (2)
+- Veg Kothu Parotta
+- Chilli Parotta
+- Chole Bhature
+- Extra Rice
+- Extra Chapati
+- Curd
+- Appalam
+- Sambar Rice
+- Curd Rice
+- Lemon Rice
+- Tomato Rice
+- Tamarind Rice
+- Coconut Rice
+- Bisibele Bath
+- Veg Biryani
+- Mushroom Biryani
+- Paneer Biryani
+- Veg Pulao
+- Jeera Rice
+- Ghee Rice
+- Steamed Rice
+- Tomato Soup
+- Sweet Corn Soup
+- Hot and Sour Soup
+- Veg Clear Soup
+- Mushroom Soup
+- Paneer Tikka
+- Gobi 65
+- Paneer 65
+- Mushroom 65
+- Baby Corn 65
+- Chilli Paneer
+- Gobi Manchurian
+- Mushroom Manchurian
+- Chilli Baby Corn
+- Veg Spring Rolls
+- French Fries
+- Tandoori Roti
+- Butter Roti
+- Naan
+- Butter Naan
+- Garlic Naan
+- Kulcha
+- Aloo Paratha
+- Paneer Paratha
+- Phulka
+- Lachha Paratha
+- Paneer Butter Masala
+- Kadai Paneer
+- Palak Paneer
+- Matar Paneer
+- Paneer Tikka Masala
+- Veg Kurma
+- Veg Kadai
+- Mixed Vegetable Curry
+- Veg Kolhapuri
+- Malai Kofta
+- Dal Fry
+- Dal Tadka
+- Dal Makhani
+- Chana Masala
+- Aloo Gobi
+- Mushroom Masala
+- Kaju Masala
+- Bhindi Masala
+- Veg Fried Rice
+- Paneer Fried Rice
+- Mushroom Fried Rice
+- Schezwan Fried Rice
+- Veg Hakka Noodles
+- Schezwan Noodles
+- Paneer Noodles
+- Mushroom Noodles
+- Samosa
+- Masala Vadai
+- Onion Pakoda
+- Chilli Bajji
+- Banana Bajji
+- Bonda
+- Veg Cutlet
+- Pav Bhaji
+- Pani Puri
+- Bhel Puri
+- Dahi Puri
+- Masala Puri
+- Veg Sandwich
+- Grilled Cheese Sandwich
+- Rava Kesari
+- Gulab Jamun (2)
+- Carrot Halwa
+- Badam Halwa
+- Rasmalai
+- Paal Payasam
+- Semiya Payasam
+- Vanilla Ice Cream
+- Chocolate Ice Cream
+- Fruit Salad
+- Fruit Salad with Ice Cream
+- Falooda
+- Filter Coffee
+- Tea
+- Masala Tea
+- Ginger Tea
+- Hot Milk
+- Badam Milk
+- Rose Milk
+- Cold Coffee
+- Buttermilk
+- Sweet Lassi
+- Salt Lassi
+- Fresh Lime Juice
+- Lime Soda
+- Watermelon Juice
+- Orange Juice
+- Pineapple Juice
+- Mosambi Juice
+- Mango Milkshake
+- Chocolate Milkshake
+- Vanilla Milkshake
+- Packaged Water (1 L)

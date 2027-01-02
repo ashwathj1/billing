@@ -1231,3 +1231,17 @@ dialog {
 .sales .sale-grid tr > :nth-child(5),.sales .sale-grid tr > :nth-child(7) {width:72px;white-space:nowrap;overflow-wrap:normal}
 .sales .sale-grid tr > :last-child {width:32px}
 .sales .category-rail button {padding:10px 6px;overflow-wrap:normal;word-break:normal;font-size:12px}
+
+.sales{grid-template-columns:minmax(310px,1fr) minmax(440px,1.2fr)}
+.checkout-fields{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto;border:0;padding:0}
+.checkout-actions{display:flex;gap:8px;padding:6px}
+.dish-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(96px,auto);gap:8px}
+.dish-tile{min-height:96px;display:flex;flex-direction:column}
+.dish-select{min-height:60px;flex:1;padding-top:6px}
+.dish-select img{height:60px}
+@media(max-width:1450px){.dish-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1150px){.dish-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){.sales{display:flex;flex-direction:column;height:auto}.catalog-pane{max-height:52vh}.checkout-fields{overflow:visible}}
+
+.app-header,.welcome .login hr{-webkit-app-region:drag}
+.app-header button,.app-header input,.app-header select{-webkit-app-region:no-drag}

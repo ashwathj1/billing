@@ -1,3 +1,4 @@
+import { menuPhotos } from '../../shared/menuPhotos'
 import { SupplierSessions, suppliers } from './suppliers'
 import { today } from '../../shared/model'
 import { quote } from './billing'
@@ -260,6 +261,15 @@ export class Phones {
               t.menu +
               '</title><link rel="stylesheet" href="/phone.css"><div id="root"></div><script defer src="/phone.js"></script>',
           )
+      if (url?.startsWith('/menu/')) {
+        const filename = url.slice('/menu/'.length)
+        if (!Object.values(menuPhotos).some(photo => photo.file === filename)) return res.writeHead(404).end()
+        try {
+          const file = readFileSync(join(this.assets, '..', 'ui', 'menu', filename))
+          const type = filename.endsWith('.png') ? 'image/png' : filename.endsWith('.webp') ? 'image/webp' : 'image/jpeg'
+          return res.writeHead(200, { 'Content-Type': type }).end(file)
+        } catch { return res.writeHead(404).end() }
+      }
       if (url === '/phone.js' || url === '/phone.css') {
         const file = readFileSync(join(this.assets, url.slice(1)))
         return res

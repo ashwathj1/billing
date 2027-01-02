@@ -71,7 +71,7 @@ function topProducts(db: DB, prefix: string, valid: Set<number>) {
 export function report(db: DB, f: Filter) {
   const prefix = f.period + '%'
   const all = db
-    .prepare('SELECT * FROM bills WHERE bill_date BETWEEN ? AND ? ORDER BY id DESC')
+    .prepare("SELECT * FROM bills WHERE payment_state='PAID' AND bill_date BETWEEN ? AND ? ORDER BY id DESC")
     .all(f.from ?? f.period, f.to ?? f.period+'~') as RecordRow[]
   const rows = all.filter(
     (r) =>
@@ -135,7 +135,7 @@ export function registerRows(db: DB, month: string) {
 }
 
 export function monthlyDaily(db: DB, month: string) {
-  const bills = db.prepare("SELECT * FROM bills WHERE bill_date LIKE ? ORDER BY bill_date,id").all(month + '%') as RecordRow[]
+  const bills = db.prepare("SELECT * FROM bills WHERE payment_state='PAID' AND bill_date LIKE ? ORDER BY bill_date,id").all(month + '%') as RecordRow[]
   const active = bills.filter((b) => b.status !== 'VOIDED' && (!b.payment_state || b.payment_state==='PAID'))
   const days = [...new Set(bills.map((b) => b.bill_date))].map((date) => {
     const list = active.filter((b) => b.bill_date === date)
